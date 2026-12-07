@@ -1,0 +1,921 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CHPS0703 — Traitement d'images</title>
+<script>(function(){if(/[?&]print/.test(location.search))return;var q=/[?&]partie=(cours|td|annales)/.exec(location.search),p=q&&q[1];if(!p){try{p=localStorage.getItem("part:"+location.pathname.split("/").pop())}catch(e){}}document.documentElement.setAttribute("data-part",p==="td"||p==="annales"?p:"cours")})()</script>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<script defer src="assets/katex/katex.min.js"></script>
+<script defer src="assets/katex/contrib/auto-render.min.js"></script>
+<script defer src="assets/app.js"></script>
+<script defer src="assets/xf.js"></script>
+<script defer src="assets/data-0703.js"></script>
+<script defer src="assets/qcm.js"></script>
+<script defer src="assets/extras.js"></script>
+<style>
+ .gridw{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;align-items:flex-start}
+ .gridw svg{max-width:100%}
+ .gridw .cap{font-size:13px;color:var(--muted);text-align:center;margin-top:2px}
+ table.cnt td,table.cnt th{padding:6px 12px;font-size:14px;text-align:center}
+ .bad{color:var(--warn);font-weight:700}.good{color:var(--key);font-weight:700}
+</style>
+</head>
+<body class="c0703">
+
+<header class="hero"><div class="in">
+  <div class="crumb"><a href="index.html">Tous les cours</a><span class="chip">CHPS0703</span><span>Master 1 CHPS · N. Passat &amp; E. Fontaine</span></div>
+  <h1>Traitement d'images</h1>
+  <p class="sub">Une image est une fonction, donc un vecteur : de là découlent opérateurs linéaires, convolutions, topologie discrète, morphologie mathématique et arbres de composantes.</p>
+  <div class="meta"><span>Modélisation d'une image</span><span>Problèmes directs / inverses</span><span>Imagerie discrète</span><span>Opérateurs linéaires &amp; convolution</span><span>Morphologie mathématique</span><span>Annales</span></div>
+</div></header>
+
+<div class="layout">
+<nav class="toc" aria-label="Sommaire"></nav>
+<main>
+
+<!-- ============================================ 0 -->
+<section class="chap">
+<h2><span class="num">0</span>Le fil rouge</h2>
+<p class="lead">Tout le cours repose sur un point de vue : <b>une image numérique est un vecteur</b> d'un espace vectoriel. Les opérations sur les images sont alors des <b>opérateurs</b> : <i>linéaires</i> (matrices, convolutions) ou <i>non linéaires</i> (morphologie mathématique).</p>
+<figure class="fig">
+<svg viewBox="0 0 760 120" width="760" role="img" aria-label="Plan du cours">
+ <defs><marker id="ar-1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--stext)"/></marker></defs>
+ <rect x="5" y="20" width="135" height="80" rx="12" class="f1"/><text x="72" y="48" text-anchor="middle" class="b">1 · Image</text><text x="72" y="68" text-anchor="middle" class="lt">fonction F : Ω → V</text><text x="72" y="84" text-anchor="middle" class="lt">tableau, vecteur</text>
+ <rect x="160" y="20" width="135" height="80" rx="12" class="f4"/><text x="227" y="48" text-anchor="middle" class="b">2 · Traiter</text><text x="227" y="68" text-anchor="middle" class="lt">Y = H·X</text><text x="227" y="84" text-anchor="middle" class="lt">direct / inverse</text>
+ <rect x="315" y="20" width="135" height="80" rx="12" class="f2"/><text x="382" y="48" text-anchor="middle" class="b">3 · Discret</text><text x="382" y="68" text-anchor="middle" class="lt">grilles, adjacence,</text><text x="382" y="84" text-anchor="middle" class="lt">géométrie discrète</text>
+ <rect x="470" y="20" width="135" height="80" rx="12" class="f3"/><text x="537" y="48" text-anchor="middle" class="b">4 · Linéaire</text><text x="537" y="68" text-anchor="middle" class="lt">matrices,</text><text x="537" y="84" text-anchor="middle" class="lt">convolutions</text>
+ <rect x="625" y="20" width="130" height="80" rx="12" class="f5"/><text x="690" y="48" text-anchor="middle" class="b">5 · Non linéaire</text><text x="690" y="68" text-anchor="middle" class="lt">morphologie, arbres</text><text x="690" y="84" text-anchor="middle" class="lt">de composantes</text>
+ <path d="M142,60 L158,60" class="ln" marker-end="url(#ar-1)"/><path d="M297,60 L313,60" class="ln" marker-end="url(#ar-1)"/><path d="M452,60 L468,60" class="ln" marker-end="url(#ar-1)"/><path d="M607,60 L623,60" class="ln" marker-end="url(#ar-1)"/>
+</svg></figure>
+</section>
+
+<!-- ============================================ 1 -->
+<section class="chap">
+<h2><span class="num">1</span>Qu'est-ce qu'une image ?</h2>
+<div class="def"><div class="lbl">Définition</div>Une image est la <b>représentation spatiale d'une grandeur physique</b>. (Objet polysémique : objet physique, objet numérique, souvent avec une charge sémantique.)</div>
+
+<h3>Point de vue physique : objet, médium, capteur</h3>
+<p>Produire une image demande trois composants : un <b>objet / scène</b> (ce qui est observé), un <b>médium</b> (ce qui porte l'information) et un <b>capteur</b> (qui collecte et structure l'information).</p>
+<div class="tw"><table>
+<tr><th>Objet</th><th>Médium</th><th>Capteur</th></tr>
+<tr><td>paysage</td><td>lumière du soleil</td><td>œil</td></tr>
+<tr><td>bâtiment</td><td>lumière infra-rouge</td><td>caméra thermique</td></tr>
+<tr><td>corps humain</td><td>rayons X</td><td>plaque photosensible</td></tr>
+</table></div>
+<div class="grid2">
+<div class="box plain"><div class="lbl">Médiums</div>
+<b>Lumière</b> : γ (astronomie, imagerie nucléaire), X (radiographie, TDM), UV, visible, (N)IR (thermique, télédétection), micro-ondes (astronomie), radio (radar, IRM) ; <b>son</b> (sonar) ; <b>rayonnement électronique</b> (microscopie). Modes : émission (directe ou induite), réflexion, absorption.</div>
+<div class="box plain"><div class="lbl">Capteurs</div>
+Naturels (œil) ; physiques non électroniques (pellicule argentique, plaque radio) ; <b>électroniques</b> : matrices des appareils photo/caméras, dispositifs tomographiques (TDM, imagerie nucléaire), antennes radiofréquence (IRM). Les processus de <b>reconstruction</b> dépendent du capteur.</div>
+</div>
+
+<h3>Point de vue mathématique</h3>
+<div class="def"><div class="lbl">Image = fonction</div>
+En chaque point $x$ d'un espace $\Omega$ on mesure une valeur $v$ d'une nature $V$ :
+$$F:\ \Omega\to V,\qquad x\mapsto v .$$
+$\Omega\subset\mathbb R^d$ : <b>dimension spatiale</b> $d$ ; $V\subset\mathbb R^k$ : <b>dimension spectrale</b> $k$.</div>
+<div class="xf" data-x="image-fn"></div>
+<div class="tw"><table>
+<tr><th>Image</th><th class="c">$d$</th><th class="c">$k$</th></tr>
+<tr><td>niveaux de gris</td><td class="c">2</td><td class="c">1</td></tr>
+<tr><td>couleur RGB</td><td class="c">2</td><td class="c">3</td></tr>
+<tr><td>volume TDM / IRM</td><td class="c">3</td><td class="c">1</td></tr>
+<tr><td>vidéo noir et blanc (2D + temps)</td><td class="c">3</td><td class="c">1</td></tr>
+<tr><td>image hyperspectrale</td><td class="c">2</td><td class="c">plusieurs dizaines</td></tr>
+</table></div>
+
+<h3>Du physique au numérique</h3>
+<p>Une image « physique » est continue en espace <i>et</i> en valeurs ; une image numérique est produite par un nombre <b>fini de capteurs</b> qui font des mesures <b>quantifiées</b> : elle est <b>discrète</b> spatialement (échantillonnage) et spectralement (quantification).</p>
+$$\text{physique : }F:\mathbb R^d\to\mathbb R^k\qquad\qquad\text{numérique : }F:\mathbb Z^d\to\mathbb Z^k$$
+<p>Quitte à translater, on se ramène à $\prod_{i=1}^d[\![0,\sigma_i-1]\!]\to\prod_{j=1}^k[\![0,\nu_j-1]\!]$ : <b>$\sigma_i$ = taille selon la dimension $i$</b>, <b>$\nu_j$ = nombre de niveaux</b> du canal $j$ (ex. 256 niveaux = 8 bits).</p>
+
+<figure class="fig"><div class="gridw"><div><div id="pix"></div><div class="cap">image en niveaux de gris : tableau 2D de scalaires</div></div>
+<div><div id="rgb"></div><div class="cap">image couleur : chaque case = un triplet (R,G,B)</div></div></div></figure>
+
+<h3>Modélisation informatique : un tableau</h3>
+<ul>
+<li><b>Tableau $d$-dimensionnel</b> de taille $\sigma_i$ sur chaque dimension, chaque case contenant un $k$-uplet $T[x_1][x_2]=(v_1,v_2,v_3)$.</li>
+<li>Variante #1 : le $k$-uplet devient une dimension de plus : $T[x_1][x_2][j]=v_j$.</li>
+<li>Variante #2 : on « déroule » le tableau en 1D (bijection) : en 2D, ligne par ligne, <b>indice $=x_1\cdot\sigma_2+x_2$</b> où $\sigma_2$ est le nombre d'éléments le long de la 2<sup>e</sup> dimension (le cours écrit $\sigma_1$ : ça dépend de la convention d'axes ; retiens que c'est « le nombre d'éléments d'une ligne »).</li>
+<li>Variante #3 : les deux à la fois : tableau 1D de scalaires.</li>
+</ul>
+
+<div class="xf" data-x="indice"></div>
+<h3>Modélisation algébrique : une image est un vecteur</h3>
+<div class="thm"><div class="lbl">À retenir</div>
+Toute image numérique $F:\prod_{i=1}^d[\![0,\sigma_i-1]\!]\to\mathbb R^k$ peut être vue comme un vecteur
+$$V_F=(v_1,\dots,v_D)^T\in\mathbb R^D,\qquad D=k\cdot\prod_{i=1}^d\sigma_i .$$
+L'ensemble des images d'un support donné est un <b>espace vectoriel de dimension $D$</b>, de base canonique les images « une seule case allumée » $V_i=(0,\dots,1,\dots,0)^T$ (image $e_i$ avec $e_i(x_j)=\delta_{ij}$).</div>
+<div class="xf" data-x="dim-D"></div>
+<div class="ex"><div class="lbl">Exemple</div>Image RGB $256\times256$ : $D=3\times256\times256=196\,608$. Un opérateur linéaire sur ces images est une matrice $D'\times D$ : énorme, d'où l'intérêt des structures spéciales (convolution = matrice creuse très régulière).</div>
+<figure class="fig"><div id="unroll"></div><figcaption>Image $3\times4$ « déroulée » ligne par ligne en un vecteur de $\mathbb R^{12}$ : la case $(x_1,x_2)$ devient l'indice $4x_1+x_2$ ($\sigma_2=4$ colonnes).</figcaption></figure>
+
+<div class="box plain"><div class="lbl">Propriétés des supports</div>Le plus souvent <b>cartésien</b> et <b>isotrope</b> (même pas dans toutes les directions). Parfois <b>cartésien non isotrope</b> (imagerie médicale : voxels de $0{,}5\times0{,}5\times3$ mm) ou <b>non structuré</b> (LIDAR : nuage de points) : il faut alors adapter structures de données et algorithmes.</div>
+</section>
+
+<!-- ============================================ 2 -->
+<section class="chap">
+<h2><span class="num">2</span>Traiter une image : opérateurs, problèmes directs et inverses</h2>
+
+<div class="tw"><table>
+<tr><th>Famille</th><th>Ce que ça fait</th><th>Exemples</th></tr>
+<tr><td><b>Traitement</b></td><td>opérations qui <b>modifient</b> une image</td><td>réduire le flou, améliorer le contraste</td></tr>
+<tr><td><b>Analyse</b></td><td>opérations qui <b>extraient de l'information</b></td><td>détecter les structures rondes, partitionner en régions homogènes</td></tr>
+<tr><td><b>Vision</b></td><td>tâche de <b>perception visuelle</b></td><td>trajectoires de piétons dans une vidéo, lire une plaque d'immatriculation</td></tr>
+</table></div>
+
+<div class="def"><div class="lbl">Opérateur</div>
+Avec $n=|\Omega|$, une image est un vecteur $X\in V^n$. Un <b>opérateur</b> $H$ associe à une image $X$ une image $Y=(y_j)_j$ :
+$$Y=H\cdot X .$$
+<b>Problème direct :</b> $?=H\cdot X$ — on connaît $X$ et $H$, on calcule $Y$.<br>
+<b>Problème inverse :</b> $Y=H\cdot\,?$ — on connaît l'image observée $Y$ et le phénomène $H$, on cherche l'image réelle $X$ (parfois c'est $H$ qui est inconnu : $Y=\,?\cdot X$).</div>
+
+<div class="xf" data-x="direct-inverse"></div>
+<figure class="fig">
+<svg viewBox="0 0 700 170" width="700" role="img" aria-label="Direct et inverse">
+ <defs><marker id="ar-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--stext)"/></marker></defs>
+ <text x="350" y="18" text-anchor="middle" class="b">Problème direct</text>
+ <rect x="20" y="30" width="90" height="38" rx="8" class="f1"/><text x="65" y="54" text-anchor="middle">X connu</text>
+ <rect x="150" y="30" width="90" height="38" rx="8" class="f4"/><text x="195" y="54" text-anchor="middle">H connu</text>
+ <path d="M112,49 L148,49" class="ln" marker-end="url(#ar-2)"/><path d="M242,49 L318,49" class="ln" marker-end="url(#ar-2)"/>
+ <rect x="320" y="30" width="110" height="38" rx="8" class="f3"/><text x="375" y="54" text-anchor="middle" class="b">Y = H·X  (?)</text>
+ <text x="500" y="49" class="lt">challenges : construire H</text><text x="500" y="65" class="lt">(algorithme), efficacité</text>
+ <text x="350" y="104" text-anchor="middle" class="b">Problème inverse</text>
+ <rect x="20" y="116" width="110" height="38" rx="8" class="f2"/><text x="75" y="140" text-anchor="middle" class="b">X = ?</text>
+ <rect x="170" y="116" width="90" height="38" rx="8" class="f4"/><text x="215" y="140" text-anchor="middle">H connu</text>
+ <rect x="320" y="116" width="110" height="38" rx="8" class="f3"/><text x="375" y="140" text-anchor="middle">Y observé</text>
+ <path d="M262,135 L318,135" class="ln" marker-end="url(#ar-2)"/><path d="M318,128 L132,128" class="ln dash" marker-end="url(#ar-2)"/>
+ <text x="500" y="130" class="lt">challenges : problème parfois mal posé</text><text x="500" y="146" class="lt">(Hadamard), stratégie : inverser, optimiser</text>
+</svg></figure>
+
+<h3>Familles de problèmes</h3>
+<div class="tw"><table>
+<tr><th>Type</th><th>Sous-famille</th><th>Exemples</th><th>Modélisation / résolution</th></tr>
+<tr><td rowspan="3"><b>Direct</b> (calculer $H\cdot X$)</td><td>uniquement <b>spectraux</b></td><td>négatif, rehaussement de contraste, quantification, balance des couleurs/saturation, <b>seuillage</b></td><td>une fonction $F:V\to V$ appliquée à chaque valeur, <i>indépendamment</i> de la position</td></tr>
+<tr><td><b>linéaires</b></td><td>moyennes, lissages, gradient, laplacien, sous-résolution, transformations géométriques, biais, projection tomographique (Radon)</td><td>$H$ = matrice ; comportement indépendant du contenu de $X$ (son effet en dépend)</td></tr>
+<tr><td><b>non linéaires</b></td><td>filtre bilatéral, moyennes non locales, ajout de bruit, filtres de rang, filtres de choc, filtres connexes</td><td>$H$ non linéaire : comportement défini <i>selon le contenu</i> de $X$</td></tr>
+<tr><td rowspan="3"><b>Inverse</b> (trouver $X$ ou $H$)</td><td>$H$ <b>inversible</b></td><td>déconvolution (défloutage), image à partir du gradient</td><td>$X=H^{-1}Y$ (inverser la matrice, en pratique « quasi-inversible »)</td></tr>
+<tr><td>$H$ <b>non inversible</b></td><td>débruitage, super-résolution</td><td>$X=\arg\min_{\tilde X}\|H\tilde X-Y\|$, avec <b>régularisation</b> : $+\,\|\nabla\tilde X\|$</td></tr>
+<tr><td>$H$ <b>inconnue</b></td><td>recalage d'images (rigide, affine, non rigide), étalonnage</td><td>$H=\arg\min_{\tilde H}\|\tilde H X-Y\|+\|\tilde H\|$</td></tr>
+</table></div>
+<div class="xf" data-x="regul"></div>
+<p><b>Problème mal posé (Hadamard)</b> : pas de solution, ou plusieurs, ou solution instable (une petite perturbation de $Y$ change beaucoup $X$). La régularisation (terme $\|\nabla\tilde X\|$ : « l'image doit être lisse ») restaure l'unicité/la stabilité.</p>
+
+<div class="ex"><div class="lbl">Opérateurs spectraux : formules (niveaux 0…255)</div>
+<ul style="margin:0">
+<li>Négatif : $v\mapsto255-v$ (affine !) · Seuillage (binarisation) : $v\mapsto255\cdot\mathbf 1_{v\ge t}$ · Quantification à $q$ pas : $v\mapsto q\lfloor v/q\rfloor$ · Étirement de contraste : $v\mapsto255\frac{v-v_{min}}{v_{max}-v_{min}}$.</li></ul>
+Dans le cours, une diapo présente les <b>modèles de représentation de la couleur</b> (RGB, etc.) : l'idée est qu'une couleur est un point d'un espace à 3 dimensions et qu'on peut changer de repère (RGB ↔ teinte-saturation-luminance…).</div>
+</section>
+
+<!-- ============================================ 3 -->
+<section class="chap">
+<h2><span class="num">3</span>Imagerie discrète</h2>
+<p class="lead">Comment une image discrète peut-elle <b>modéliser fidèlement</b> une information intrinsèquement continue ? Trois points de vue : topologique, géométrique, spectral.</p>
+
+<h3>Continu, discret, digital</h3>
+<div class="tw"><table>
+<tr><th>Image</th><th>Définition</th></tr>
+<tr><td>continue</td><td>$\mathbb R^n\to V$</td></tr>
+<tr><td>discrète</td><td>$\Omega\subset\mathbb R^n\to V$, $\Omega$ fini</td></tr>
+<tr><td><b>digitale</b></td><td>$\Omega\subset\mathbb Z^n\to V$, $\Omega$ fini (grille entière)</td></tr>
+</table></div>
+<p>Modèles possibles : grilles <b>régulières</b> (cartésienne, hexagonale, triangulaire ; pavages), grilles <b>irrégulières</b> (maillages), données <b>non structurées</b> (nuages de points). En imagerie numérique : <b>grille cartésienne</b> (adéquation avec les capteurs, structures de données efficaces, passage aux dimensions supérieures, conceptualisation intuitive).</p>
+
+<h3>Voronoi, Delaunay : d'où viennent les pixels</h3>
+<p>Pour un ensemble de points échantillons, le <b>diagramme de Voronoi</b> attribue à chaque point sa <b>zone d'influence</b> (les points de l'espace qui lui sont les plus proches). Le <b>graphe de Delaunay</b> en est le <b>dual</b> : sommets = cellules de Voronoi = pixels ; arêtes = frontières communes = <b>adjacences</b>.</p>
+<figure class="fig"><div class="gridw"><div><div id="vor1"></div><div class="cap">échantillonnage carré → cellules carrées (pixels)</div></div><div><div id="vor2"></div><div class="cap">échantillonnage triangulaire → cellules hexagonales</div></div></div>
+<figcaption>Échantillonnage hexagonal ↔ cellules triangulaires. (Échantillonnage aléatoire : le graphe de Delaunay est une triangulation, vue au cours de MEF.)</figcaption></figure>
+
+<h3>Topologie discrète : adjacence, chemins, composantes connexes</h3>
+<p>L'<b>adjacence</b> (relation irréflexive et symétrique entre pixels) donne une notion de voisinage et permet d'importer tout le vocabulaire des graphes : <b>chemin</b>, <b>connexité</b> (relation d'équivalence), <b>composantes connexes</b> (classes d'équivalence).</p>
+<div class="def"><div class="lbl">Adjacences métriques dans $\mathbb Z^n$</div>
+$x,y$ adjacents ssi $\|x-y\|_\infty=1$ et $\|x-y\|_1=k$ : il y a $n$ adjacences.
+<ul style="margin:0"><li><b>forte</b> : $\|x-y\|_1=1$ (frontière de dimension $n-1$ partagée : adjacence de Delaunay) ;</li>
+<li><b>faible</b> : $\|x-y\|_1=n$ (tout contact, même un coin) ;</li>
+<li><b>intermédiaires</b> : $2\le k\le n-1$ ($n-2$ adjacences).</li></ul></div>
+<div class="xf" data-x="adjacence"></div>
+<div class="tw"><table>
+<tr><th>Dimension</th><th>forte</th><th>intermédiaire</th><th>faible</th></tr>
+<tr><td>2D</td><td>4-adjacence (haut/bas/gauche/droite)</td><td>—</td><td>8-adjacence (+ diagonales)</td></tr>
+<tr><td>3D</td><td>6-adjacence (faces)</td><td>18 (faces + arêtes)</td><td>26 (faces + arêtes + coins)</td></tr>
+</table></div>
+<figure class="fig"><div class="gridw"><div><div id="n4"></div><div class="cap">4-voisinage</div></div><div><div id="n8"></div><div class="cap">8-voisinage</div></div></div></figure>
+
+<h3>Théorème de Jordan et adjacences duales</h3>
+<div class="thm"><div class="lbl">Jordan (en continu)</div>Dans $\mathbb R^2$, une courbe fermée simple partage le plan en <b>deux</b> régions : intérieur et extérieur. Il faut conserver cette propriété en discret.</div>
+<div class="warn"><div class="lbl">Le paradoxe de l'échiquier de Jordan</div>Avec la <b>même</b> adjacence (forte/forte ou faible/faible) pour l'objet et le fond, le théorème de Jordan est violé : un anneau de pixels 8-connexes ne sépare pas l'intérieur de l'extérieur si le fond est lui aussi 8-connexe (fuite par une diagonale) ; et en 4/4, l'anneau n'est pas connexe alors que le fond est coupé en deux.</div>
+<div class="key"><div class="lbl">Solution : adjacences <b>duales</b></div>Pour une image binaire, on choisit <b>forte pour l'objet / faible pour le fond</b>, ou <b>faible pour l'objet / forte pour le fond</b> : (4,8) ou (8,4). Intuition : dualité ouvert/fermé — le « bord » d'un pixel doit appartenir soit à l'objet, soit au fond. Teste-le :</div>
+
+<figure class="fig"><div class="gridw"><div><div id="adj"></div><div class="cap">clique pour dessiner / effacer</div></div>
+<div style="min-width:310px"><table class="cnt tw" id="adjt" style="width:100%"></table>
+<div class="ctl" style="justify-content:flex-start"><button id="adjp">anneau (losange)</button><button id="adjc">effacer</button><span>coloration :</span><button id="adjo4" class="on">objet 4</button><button id="adjo8">objet 8</button><button id="adjb4" class="on">fond 4</button><button id="adjb8">fond 8</button></div></div></div>
+<figcaption>Chaque couleur = une composante connexe de l'objet (vives) ou du fond (pâles). Pour l'anneau, seule la paire (objet 8, fond 4) donne « 1 courbe, 2 régions ».</figcaption></figure>
+
+<h3>Géométrie discrète : refaire la boîte à outils</h3>
+<p>La géométrie euclidienne (droites, cercles, longueurs, courbures…) ne s'applique plus directement à $\mathbb Z^n$. On reconstruit : primitives, mesures, propriétés différentielles, transformations.</p>
+
+<h4>Droites</h4>
+<p>Droite réelle : $\alpha x+\beta y+\gamma=0$, avec une normalisation possible ($\|(\alpha,\beta)\|_1,\ \|\cdot\|_2$ ou $\|\cdot\|_\infty=1$). Sur $\mathbb Z^2$, cette équation « saute » des points (équation diophantienne $ax+by=1$ : solutions entières ssi $\gcd(a,b)=1$). <b>Remède : donner de l'épaisseur</b> :
+$$-\frac\omega2\le\alpha x+\beta y+\gamma<\frac\omega2,\qquad\omega=\|(\alpha,\beta)\|_1\ \ \text{ou}\ \ \|(\alpha,\beta)\|_\infty .$$
+$\omega=\|\cdot\|_\infty$ donne une droite « naïve » (8-connexe, 1 pixel d'épaisseur dans la direction principale) ; $\omega=\|\cdot\|_1$ une droite « standard » (4-connexe).</p>
+
+<h4>Discrétisation de Gauss</h4>
+<p>Pour un objet continu $X\subset\mathbb R^n$ : $\Delta(X)=X\cap\mathbb Z^n$. Exemple : disque discret $\Delta(D_\rho)=\{(x,y)\in\mathbb Z^2\mid x^2+y^2\le\rho^2\}$.</p>
+
+<div class="xf" data-x="gauss"></div>
+<h4>Mesures : la convergence multigrille</h4>
+<div class="def"><div class="lbl">Convergence multigrille</div>
+$\Delta_k(X)$ = discrétisé de $X$ sur la grille $\frac1k\mathbb Z^n$ (résolution $k$). Une mesure géométrique $m$ est <b>convergente</b> si $\lim_{k\to\infty}m(\Delta_k(X))=m(X)$.</div>
+<ul>
+<li><b>Convergentes</b> : distance entre points discrétisés ; <b>aire</b> d'un disque : $S(\Delta_k(D))=\frac1{k^2}\#\{(x,y)\in\mathbb Z^2:\|(x,y)\|_2\le k\rho\}\to\pi\rho^2$.</li>
+<li><b>Non convergente</b> : le <b>périmètre</b> estimé en comptant les arêtes de bord des pixels : il tend vers <b>$8\rho\ne2\pi\rho$</b> (la longueur d'un escalier mesurée en $\ell^1$ ne tend pas vers la longueur euclidienne : $\pi\ne4$). Solution : la <b>couverture tangentielle</b> (segments discrets).</li>
+</ul>
+<figure class="fig"><div class="gridw"><div><div id="disk"></div></div><div style="min-width:240px"><div class="ctl" style="justify-content:flex-start"><label>$\rho$ = <input id="diskr" type="range" min="2" max="30" value="8"> <output id="diskro">8</output></label></div><div id="diskinfo" style="font-size:15px;line-height:1.7"></div></div></div>
+<figcaption>Aire : le rapport tend vers 1. Périmètre compté en arêtes : le rapport tend vers $4/\pi\approx1{,}273$ (donc vers $8\rho$), pas vers 1 !</figcaption></figure>
+
+<h4>Propriétés différentielles</h4>
+<ul>
+<li>Normales (surface continue) et courbures (surface différentiable) sont mal posées pour un objet discret. Stratégies : différences finies (<b>non convergent</b>), approximation par une surface continue (une infinité de solutions), couverture tangentielle, <b>approximation intégrale (convergente)</b>.</li>
+<li><b>Approximation intégrale :</b> on regarde l'intersection de l'objet $X$ avec une boule $B_\rho(x)$ centrée sur le point. Normale : $n(x)=\dfrac{\sum_{y\in X\cap B_\rho(x)}(x-y)}{\big\|\sum_{y\in X\cap B_\rho(x)}(x-y)\big\|_2}$. Courbure : elle se lit sur la <b>proportion $|X\cap B_\rho(x)|/\pi\rho^2$</b> : $\approx\frac12$ pour un bord plat, plus petite si l'objet est convexe en $x$, plus grande s'il est concave (développement : aire $\approx\frac{\pi\rho^2}2-\frac{\kappa\rho^3}{3}$, donc $\kappa\approx\frac3\rho\big(\frac\pi2-\frac{|X\cap B_\rho|}{\rho^2}\big)$ — formule dérivée, non donnée telle quelle dans les diapos).</li>
+</ul>
+
+<h4>Dérivée d'une image</h4>
+<p>Continue : $\dfrac{\partial F}{\partial x}=\lim_{\varepsilon\to0}\dfrac{F(x+\varepsilon)-F(x)}\varepsilon$. Discrète, <b>différences finies</b> : $\dfrac{\partial F}{\partial x}(x)=F(x+1)-F(x)$ — dépend de la résolution ! Alternative : <b>convoluer</b> avec une gaussienne $G_\sigma$ (image lisse, donc dérivable) puis dériver : $\partial(G_\sigma*F)$ — mais le résultat est <b>biaisé par le choix de $\sigma$</b>.</p>
+
+<h4>Transformations géométriques</h4>
+<p>Soit $T:\mathbb R^2\to\mathbb R^2$ un homéomorphisme (translation, rotation, symétrie, transformation rigide, affine…). L'image transformée $\hat F$ se définit de deux façons <b>équivalentes en continu</b> :</p>
+<div class="grid2">
+<div class="box plain"><div class="lbl">Modèle lagrangien (direct)</div>$(\hat F\circ T)(x)=F(x)$ : on <b>pousse</b> chaque pixel source vers sa destination.</div>
+<div class="box plain"><div class="lbl">Modèle eulérien (inverse)</div>$\hat F(y)=(F\circ T^{-1})(y)$ : pour chaque pixel destination, on <b>va chercher</b> sa valeur dans la source.</div>
+</div>
+<p>En discret ($\Delta$ = arrondi vers la grille), <b>les deux ne sont plus équivalents</b> :</p>
+<ul>
+<li>Direct : pixels destination « <b>vides</b> » (non-surjectivité) et « <b>conflits</b> » de valeurs (non-injectivité).</li>
+<li>Inverse : plus d'« oubli » de la source (certains pixels source ne sont jamais lus), problèmes topologiques possibles.</li>
+<li>Remèdes : approches « contour », pré/post-traitements, et surtout <b>interpolation</b> (plus proche voisin, <b>bilinéaire</b>, bicubique) : de « nouvelles valeurs » apparaissent.</li>
+</ul>
+<div class="key"><div class="lbl">En pratique (TP)</div>On utilise le <b>modèle inverse + interpolation</b> : pour chaque pixel de sortie $y$, on calcule $T^{-1}(y)$ (réel) puis on interpole entre les 4 pixels voisins.
+$$\hat F(y)=(1-a)(1-b)F_{00}+a(1-b)F_{10}+(1-a)bF_{01}+abF_{11},\quad a,b\in[0,1]\ \text{(parties fractionnaires)}.$$</div>
+<div class="xf" data-x="bilin"></div>
+<figure class="fig"><div class="gridw"><div><div id="rotd"></div><div class="cap">modèle <b>direct</b> : trous (croix rouges)</div></div><div><div id="roti"></div><div class="cap">modèle <b>inverse</b> (plus proche voisin) : pas de trous</div></div></div>
+<div class="ctl"><label>angle θ = <input id="rota" type="range" min="0" max="90" value="30"> <output id="rotao">30°</output></label></div><div id="rotinfo" style="text-align:center;font-size:15px"></div></figure>
+</section>
+
+<!-- ============================================ 4 -->
+<section class="chap">
+<h2><span class="num">4</span>Opérateurs linéaires et convolution</h2>
+
+<h3>Espace vectoriel des images</h3>
+<p>Une image $I:\Omega\to\mathbb R$ avec $\Omega=\{x_i\}_{i=1}^n$ est un vecteur de $\mathbb R^n$. Les images de support $\Omega$ forment un espace $E$ de dimension $n$, de base $(e_i)$ avec $e_i(x_j)=\delta_{ij}$. Rappel : $A:E\to F$ est <b>linéaire</b> si $A(\lambda x)=\lambda A(x)$ et $A(x+y)=A(x)+A(y)$. Un <b>opérateur linéaire</b> de traitement d'image est une application linéaire ; sinon il est non linéaire.</p>
+
+<div class="thm"><div class="lbl">Représentation matricielle</div>
+Un opérateur linéaire $A:E\to F$ ($\dim E=n$, $\dim F=k$) est <b>entièrement déterminé par les images des vecteurs de base</b> : $A(X)=\sum_ix_iA(e_i)$ et $A(e_i)=\sum_ja_{j,i}f_j$. D'où une matrice <b>$k$ lignes, $n$ colonnes</b> dont la <b>$i$-ème colonne est l'image de $e_i$</b> :
+$$M_A=\begin{pmatrix}a_{1,1}&\cdots&a_{1,n}\\\vdots&&\vdots\\a_{k,1}&\cdots&a_{k,n}\end{pmatrix},\qquad M_A(X)=\Big(\sum_ia_{j,i}x_i\Big)_{j=1..k}.$$</div>
+<div class="xf" data-x="matrice-op"></div>
+<div class="tw"><table>
+<tr><th>Classification</th><th>Cas</th></tr>
+<tr><td>$F=E$ (endomorphisme)</td><td>$A$ bijectif (automorphisme) ou non</td></tr>
+<tr><td>$F\ne E$, $\dim F=\dim E$</td><td>isomorphisme si bijectif, sinon non bijectif</td></tr>
+<tr><td>$F\ne E$, $\dim F\ne\dim E$</td><td>$\dim F\ne1$ ; ou $\dim F=1$ : <b>forme linéaire</b> (ex. la somme des pixels)</td></tr>
+</table></div>
+
+<h3>Convolution</h3>
+<div class="def"><div class="lbl">Définition</div>
+Image $I$, <b>noyau</b> (masque) $N$. Cas continu : $(N*I)(x)=\int N(y)\,I(x-y)\,dy$. <b>Cas discret</b> (1D) :
+$$(N*I)(x)=\sum_{y\in\mathbb Z}N(y)\,I(x-y),\qquad\text{et en }d\text{ dimensions : }\sum_{y\in\mathbb Z^d}N(y)\,I(x-y).$$
+Ne pas confondre avec la <b>corrélation</b> $(N\circ I)(x)=\sum N(y)I(x+y)$ (égale à la convolution si $N$ est <b>paire</b>). Dans l'espace de Fourier, <b>convolution = produit</b>.</div>
+
+<p><b>Pourquoi c'est linéaire.</b> $(N*\lambda I)=\lambda(N*I)$ et $N*(I+J)=N*I+N*J$ (la somme est linéaire). <b>Mais ce n'est pas n'importe quel opérateur linéaire</b> : sur la base, $N*e_z=\sum_yN(y)\,e_{z+y}$ : la convolution agit <b>de la même façon sur chaque vecteur de base</b>, au décalage $z$ près. Donc <b>la matrice de la convolution est formée du même vecteur colonne répété, décalé</b> (matrice de Toeplitz, ou circulante avec bords périodiques). La partie non nulle de $N$ est la <b>fenêtre</b> ; ses valeurs forment le <b>masque</b>.</p>
+
+<div class="xf" data-x="conv"></div>
+<div class="ex"><div class="lbl">Exemple 1D — lissage $[1,2,1]/4$ sur $I=(0,0,1,2,1,0,0)$ (bords à 0)</div>
+$(N*I)(x)=\dfrac{I(x-1)+2I(x)+I(x+1)}{4}$ :
+$$N*I=(0,\ 0{,}25,\ 1,\ 1{,}5,\ 1,\ 0{,}25,\ 0).$$
+Matrice (ici $n=5$) : <b>tridiagonale</b>
+$$M=\frac14\begin{pmatrix}2&1&0&0&0\\1&2&1&0&0\\0&1&2&1&0\\0&0&1&2&1\\0&0&0&1&2\end{pmatrix}.$$
+Chaque colonne est « $(1,2,1)/4$ » décalée. L'image est étalée, les pics sont écrasés (filtre passe-bas).</div>
+
+<h4>Masques usuels (2D)</h4>
+<div class="tw"><table>
+<tr><th>Opérateur</th><th>Masque</th><th>Effet</th></tr>
+<tr><td>Moyenne $3\times3$</td><td>$\frac19\begin{pmatrix}1&1&1\\1&1&1\\1&1&1\end{pmatrix}$</td><td>lisse, floute</td></tr>
+<tr><td>Gaussien (approx.)</td><td>$\frac1{16}\begin{pmatrix}1&2&1\\2&4&2\\1&2&1\end{pmatrix}$</td><td>lisse en respectant mieux les structures</td></tr>
+<tr><td>Gradient (Sobel, $x$)</td><td>$\begin{pmatrix}-1&0&1\\-2&0&2\\-1&0&1\end{pmatrix}$</td><td>dérivée horizontale (contours verticaux)</td></tr>
+<tr><td>Laplacien</td><td>$\begin{pmatrix}0&1&0\\1&-4&1\\0&1&0\end{pmatrix}$</td><td>dérivée seconde ($\partial_{xx}+\partial_{yy}$) : contours, points isolés</td></tr>
+<tr><td>Identité</td><td>$\begin{pmatrix}0&0&0\\0&1&0\\0&0&0\end{pmatrix}$</td><td>ne change rien</td></tr>
+</table></div>
+
+<div class="ex"><div class="lbl">Calcul d'un pixel (Sobel $x$)</div>
+Voisinage $\begin{pmatrix}10&10&80\\10&10&80\\10&10&80\end{pmatrix}$ (contour vertical) : somme des produits terme à terme $=(-10+80)+2(-10+80)+(-10+80)=280$ : forte réponse. Sur une zone constante, $-1-2-1+1+2+1=0$ : réponse nulle. <i>(Pour une vraie convolution, le masque est retourné ; pour Sobel on parle souvent de corrélation — le signe change, pas la magnitude.)</i></div>
+
+<h4>Points d'attention</h4>
+<div class="tw"><table>
+<tr><th>Point</th><th>Pourquoi</th></tr>
+<tr><td><b>Taille de la fenêtre</b></td><td>coût $\propto$ taille du masque × taille de l'image</td></tr>
+<tr><td><b>Séparabilité</b></td><td>un masque $2D$ qui s'écrit $u\,v^T$ s'applique en deux passes 1D : coût $2k$ au lieu de $k^2$ par pixel. Ex. : $\frac1{16}(1,2,1)^T(1,2,1)$</td></tr>
+<tr><td><b>Composition</b></td><td>appliquer deux masques = appliquer leur convolution : $(1,2,1)*(1,2,1)=(1,4,6,4,1)$ (fenêtre qui grandit)</td></tr>
+<tr><td><b>Normalisation</b></td><td>somme des coefficients $=1$ pour conserver la luminosité moyenne ; $=0$ pour un dérivateur</td></tr>
+<tr><td><b>Effets de bord</b></td><td>que fait-on aux bords (zéros, répétition, miroir, périodique) ?</td></tr>
+</table></div>
+<p><b>Inversibilité :</b> les convolutions sont rarement inversibles, mais souvent <b>quasi-inversibles</b> (mal conditionnées) : c'est le défloutage (le noyau de flou = <i>point spread function</i>).</p>
+
+<h3>Tous les opérateurs linéaires ne sont pas des convolutions</h3>
+<div class="tw"><table>
+<tr><th>Opérateur</th><th>Matrice (taille, forme)</th><th>Inversible ? rang</th></tr>
+<tr><td>identité, $\lambda\cdot$ ($\lambda\ne0$)</td><td>$n\times n$, $I$ ou $\lambda I$ (convolutif)</td><td>oui, rang $n$</td></tr>
+<tr><td>moyenne, lissage gaussien (convolutifs)</td><td>$n\times n$, bande de Toeplitz</td><td>en général oui <i>en théorie</i> mais très mal conditionné (ou singulier selon le bord) ; perd les hautes fréquences</td></tr>
+<tr><td>gradient / laplacien (convolutifs)</td><td>$n\times n$, bande</td><td><b>non</b> : les images constantes sont dans le noyau, rang $\le n-1$</td></tr>
+<tr><td>translation (non convolutif au sens strict avec bords)</td><td>$n\times n$, matrice de permutation (bords périodiques)</td><td>oui si périodique ; sinon des pixels sortent : rang $\lt n$</td></tr>
+<tr><td>rotation, symétrie</td><td>$n\times n$, creuse (permutation pour 90° ; interpolation sinon)</td><td>exacte pour les multiples de 90° ; sinon approximativement</td></tr>
+<tr><td>sous-résolution ($\div2$)</td><td>$\frac n2\times n$</td><td><b>non injectif</b>, rang $\frac n2$</td></tr>
+<tr><td>sur-résolution (duplication)</td><td>$2n\times n$</td><td>injectif, non surjectif, rang $n$</td></tr>
+<tr><td>biais multiplicatif $b(x)$</td><td>$n\times n$ diagonale $\mathrm{diag}(b)$</td><td>inversible ssi $b(x)\ne0$ partout</td></tr>
+<tr><td>projection de Radon</td><td>$(\#\text{angles}\times\#\text{détecteurs})\times n$, rectangulaire</td><td>généralement non carrée : problème inverse mal posé</td></tr>
+</table></div>
+
+<h3>Et les opérateurs affines ?</h3>
+<p>Bruit additif, biais additif, négatif : $Y=AX+b$ n'est pas linéaire ($b\ne0$). Astuce des <b>coordonnées homogènes</b> : on ajoute une dimension valant toujours 1 :
+$$\begin{pmatrix}Y\\1\end{pmatrix}=\begin{pmatrix}A&b\\0&1\end{pmatrix}\begin{pmatrix}X\\1\end{pmatrix}.$$
+Exemple : négatif $Y=v_{max}\mathbf 1-X$ ⇒ $A=-I$, $b=v_{max}\mathbf 1$.</p>
+</section>
+
+<!-- ============================================ 5 -->
+<section class="chap">
+<h2><span class="num">5</span>Opérateurs non linéaires : morphologie mathématique</h2>
+<p class="lead">Un opérateur est non linéaire si son comportement élémentaire (sur chaque vecteur de base) <b>dépend du contenu de l'image</b> et/ou d'un processus aléatoire. Exemples : égalisation d'histogramme, quantification, filtre bilatéral, moyennes non locales, <b>filtres de rang</b>, filtres de choc. La <b>morphologie mathématique</b> (Matheron &amp; Serra, 1964, Mines de Paris) en est un cadre théorique, avec <b>deux paradigmes</b> : <b>algébrique</b> (treillis) et <b>topologique</b> (connectivité).</p>
+
+<h3>5.1 Cadre algébrique : treillis, adjonction</h3>
+<div class="def"><div class="lbl">Treillis complet</div>$(X,\le)$ où $\le$ est un ordre et où tout sous-ensemble $S$ admet un <b>supremum</b> $\bigvee S$ et un <b>infimum</b> $\bigwedge S$. Exemples : un ordre total ; $(2^\Omega,\subseteq)$ (<b>morphologie binaire</b>) ; $(F^E,\le)$ avec l'ordre point à point (<b>niveaux de gris</b>).</div>
+<div class="def"><div class="lbl">Adjonction, dilatation, érosion</div>
+Deux applications $\delta:L\to M$ et $\varepsilon:M\to L$ forment une <b>adjonction</b> si $\forall x\in L,\forall y\in M$ : $\ \delta(x)\le_My\iff x\le_L\varepsilon(y)$.
+<ul style="margin:0"><li>$\delta$ est une <b>dilatation</b> : elle commute avec le <b>supremum</b> ($\delta(\bigvee S)=\bigvee\delta(S)$).</li>
+<li>$\varepsilon$ est une <b>érosion</b> : elle commute avec l'<b>infimum</b>.</li></ul>
+(Exemple trivial : $\delta(x)=e^{x+1}$ et $\varepsilon(y)=\ln y-1$.)</div>
+<div class="def"><div class="lbl">Ouverture, fermeture</div>
+$$\gamma=\delta\circ\varepsilon\ \ (\text{ouverture}),\qquad\varphi=\varepsilon\circ\delta\ \ (\text{fermeture}).$$
+Propriétés : <b>croissance</b> ($x\le y\Rightarrow\gamma(x)\le\gamma(y)$), <b>idempotence</b> ($\gamma\gamma=\gamma$, $\varphi\varphi=\varphi$), <b>anti-extensivité</b> de l'ouverture ($\gamma(x)\le x$), <b>extensivité</b> de la fermeture ($x\le\varphi(x)$).</div>
+
+<h3>5.2 Morphologie binaire</h3>
+<p>Image binaire $X\subseteq U$ ($U=\mathbb Z^n$ ou $\mathbb R^n$), image négative $X^c=U\setminus X$, treillis $(2^U,\subseteq)$. <b>Élément structurant</b> $B\subseteq U$ (la « fenêtre d'observation »). Translation : $X_p=X+p=\{x+p\mid x\in X\}$. Symétrique : $\check B=\{-b\mid b\in B\}$.</p>
+<div class="grid2">
+<div class="thm"><div class="lbl">Dilatation (somme de Minkowski)</div>
+$$X\oplus B=\bigcup_{b\in B}X_b=\{x+b\mid x\in X,b\in B\}$$
+$\delta_B(X)=X\oplus B$ : l'objet <b>grossit</b>, bouche les trous fins, relie les parties proches. C'est un <b>filtre de rang max</b> sur la fenêtre $B$ (attention : ce n'est <b>pas</b> une convolution).</div>
+<div class="thm"><div class="lbl">Érosion (soustraction de Minkowski)</div>
+$$X\ominus B=\bigcap_{b\in B}X_{-b}=\{p\in U\mid B_p\subseteq X\}$$
+$\varepsilon_B(X)=X\ominus B$ : l'objet <b>maigrit</b>, supprime les petits éléments (« $B$ doit tenir entièrement dans $X$ »). Filtre de rang <b>min</b>. (Une diapo écrit par erreur $\delta_B(X)=X\ominus B$.)</div>
+</div>
+<div class="xf" data-x="dilat-erosion"></div>
+<div class="grid2">
+<div class="def"><div class="lbl">Ouverture</div>$X\circ B=(X\ominus B)\oplus B=\bigcup\{B_p\mid B_p\subseteq X\}$ : <b>union de tous les translatés de $B$ contenus dans $X$</b>. Supprime les parties plus petites que $B$ (pics, isthmes fins) sans déformer le reste.</div>
+<div class="def"><div class="lbl">Fermeture</div>$X\bullet B=(X\oplus B)\ominus B$ : comble les trous et les fentes plus petits que $B$, soude les composantes proches.</div>
+</div>
+
+<div class="xf" data-x="open-close"></div>
+<div class="key"><div class="lbl">Chaîne d'inclusions (si $0\in B$)</div>
+$$X\ominus B\ \subseteq\ X\circ B\ \subseteq\ X\ \subseteq\ X\bullet B\ \subseteq\ X\oplus B .$$</div>
+
+<figure class="fig"><div class="gridw"><div><div id="mor_in"></div><div class="cap">image $X$ (clique pour modifier)</div></div><div><div id="mor_out"></div><div class="cap" id="mor_cap">résultat</div></div></div>
+<div class="ctl"><label>opération : <select id="mor_op"><option value="dil">dilatation X⊕B</option><option value="ero">érosion X⊖B</option><option value="open">ouverture X∘B</option><option value="close">fermeture X•B</option><option value="grad">gradient (X⊕B)∖(X⊖B)</option><option value="gradi">gradient interne X∖(X⊖B)</option><option value="grade">gradient externe (X⊕B)∖X</option><option value="wth">top-hat blanc X∖(X∘B)</option><option value="bth">top-hat noir (X•B)∖X</option></select></label>
+<label>élément structurant B : <select id="mor_se"><option value="sq">carré 3×3</option><option value="cr">croix 3×3</option><option value="h">horizontal 1×3</option><option value="v">vertical 3×1</option><option value="sq5">carré 5×5</option></select></label>
+<button id="mor_reset">réinitialiser</button></div>
+<figcaption>Bleu : pixels de $X$ conservés ; orange : pixels ajoutés ; gris pointillé : pixels de $X$ supprimés. Les pixels hors de l'image sont considérés comme du fond.</figcaption></figure>
+
+<div class="tw"><table>
+<tr><th>Propriété</th><th>Formules</th></tr>
+<tr><td>Dualité</td><td>$(X\oplus B)^c=X^c\ominus\check B$ ; $(X\ominus B)^c=X^c\oplus\check B$</td></tr>
+<tr><td>Croissance</td><td>$X\subseteq Y\Rightarrow X\oplus A\subseteq Y\oplus A$ ; $X\ominus A\subseteq Y\ominus A$ ; $A\subseteq B\Rightarrow X\oplus A\subseteq X\oplus B$, $X\ominus A\supseteq X\ominus B$</td></tr>
+<tr><td>Composition</td><td>$X\oplus(A\oplus B)=(X\oplus A)\oplus B$ ; $X\ominus(A\oplus B)=(X\ominus A)\ominus B$ (on érode/dilate avec un grand $B$ en répétant un petit)</td></tr>
+<tr><td>Adjonction</td><td>$X\oplus B\subseteq Y\iff X\subseteq Y\ominus B$</td></tr>
+<tr><td>Commutations</td><td>$(\bigcup X_i)\oplus B=\bigcup(X_i\oplus B)$ ; $(\bigcap X_i)\ominus B=\bigcap(X_i\ominus B)$</td></tr>
+<tr><td>Ouverture/fermeture</td><td>idempotentes ; $(X\circ B)^c=X^c\bullet\check B$ ; invariantes par translation de $B$</td></tr>
+</table></div>
+
+<h4>Opérateurs dérivés (à base de dilatations/érosions)</h4>
+<div class="tw"><table>
+<tr><th>Opérateur</th><th>Définition</th><th>Rôle</th></tr>
+<tr><td>Gradients morphologiques</td><td>$\nabla^+_B(X)=(X\oplus B)\setminus X$ ; $\nabla^-_B(X)=X\setminus(X\ominus B)$ ; $\nabla_B(X)=(X\oplus B)\setminus(X\ominus B)$ (avec $0\in B$)</td><td>mettent en évidence les <b>bords</b> (externe, interne, centré) ; le choix de $B$ influe</td></tr>
+<tr><td>Transformée en tout ou rien</td><td>$X\circledast(A,B)=\{p\mid A_p\subseteq X\wedge B_p\subseteq X^c\}=(X\ominus A)\cap(X^c\ominus B)=(X\ominus A)\setminus(X\oplus\check B)$, avec $A\cap B=\emptyset$</td><td>« pattern matching » : $A$ doit être dans l'objet, $B$ dans le fond. Ouverture en tout ou rien : $(X\circledast(A,B))\oplus A$</td></tr>
+<tr><td>Dilatation / érosion <b>géodésique</b></td><td>contraintes par un masque $M$ : $\delta^M_B(X)=\delta_B(X)\cap M$ ($X\subseteq M$) ; $\varepsilon^M_B(X)=\varepsilon_B(X)\cup M$ ($M\subseteq X$) ; itérées $k$ fois, puis limite</td><td>reconstruction : propager un marqueur dans un masque</td></tr>
+<tr><td>Chapeau haut de forme (top-hat)</td><td>$BTH_B(X)=(X\bullet B)\setminus X$ ; $WTH_B(X)=X\setminus(X\circ B)$ (pas besoin de $0\in B$)</td><td>extrait les <b>détails</b> plus petits que $B$ (noirs / blancs)</td></tr>
+<tr><td>Séries et <b>filtres alternés séquentiels</b></td><td>$B_i=\oplus_{k=1}^iB$ ; $\gamma_i=\delta_{B_i}\varepsilon_{B_i}$, $\varphi_i=\varepsilon_{B_i}\delta_{B_i}$ ; $\gamma_j(X)\subseteq\gamma_i(X)\subseteq X\subseteq\varphi_i(X)\subseteq\varphi_j(X)$ ($i\le j$) ; $m_i=\gamma_i\varphi_i$, $M_i=m_im_{i-1}\cdots m_1$, etc.</td><td>filtrage de taille croissante</td></tr>
+</table></div>
+
+<h3>5.3 Morphologie à niveaux de gris (plate)</h3>
+<p>Images $F:U\to V$ ($V=\mathbb Z\cup\{\pm\infty\}$) ; ordre point à point $F\le G\iff\forall x,F(x)\le G(x)$ (ordre <b>partiel</b> sur $V^U$ alors que $\le$ est total sur $V$) ; c'est un treillis ($\sup$/$\inf$ pris point à point), donc on a une adjonction.</p>
+<div class="def"><div class="lbl">Érosion et dilatation plates</div>
+$$(F\oplus B)(x)=\bigvee_{b\in B}F(x-b)=\max_{p\in\check B_x}F(p),\qquad(F\ominus B)(x)=\bigwedge_{b\in B}F(x+b)=\min_{p\in B_x}F(p).$$
+Dilatation = <b>maximum local</b> ; érosion = <b>minimum local</b> dans la fenêtre $B$.</div>
+<div class="xf" data-x="gris"></div>
+<div class="thm"><div class="lbl">Lien avec le binaire : seuillage et empilement</div>
+$X_t(F)=\{p\mid F(p)\ge t\}$ ; $u\le v\Rightarrow X_v\subseteq X_u$. <b>Décomposition plate :</b> $F(p)=\bigvee\{t\mid p\in X_t(F)\}$ : une image à niveaux de gris est un <b>empilement d'images binaires</b>. Et $(F\oplus B)(x)=\bigvee\{t\mid x\in X_t(F)\oplus B\}$ (idem érosion) : <b>tout ce qu'on sait en binaire se transporte au niveau de gris</b> (propriétés, opérateurs dérivés).</div>
+<div class="xf" data-x="seuillage"></div>
+<figure class="fig"><div id="g1d"></div>
+<div class="ctl"><label>opération : <select id="g1o"><option value="dil">dilatation (max)</option><option value="ero">érosion (min)</option><option value="open">ouverture</option><option value="close">fermeture</option></select></label>
+<label>fenêtre = <input id="g1w" type="range" min="1" max="4" value="1"> <output id="g1wo">3</output> pixels</label></div>
+<figcaption>Profil 1D. Gris : image $F$ ; orange : résultat. La dilatation « élargit les pics », l'érosion « élargit les vallées » ; l'<b>ouverture</b> rabote les pics plus étroits que la fenêtre, la <b>fermeture</b> comble les vallées étroites.</figcaption></figure>
+
+<h3>5.4 Cadre topologique : connectivité et arbres</h3>
+<p>Paradigme : <b>comment le support d'une image se décompose-t-il en régions</b> ? Le support $\Omega$ est un <b>graphe</b> (sommets = pixels, arêtes = adjacence) ; l'image est un graphe <b>valué</b> (valeurs sur les sommets, éventuellement sur les arêtes). On cherche un modèle de $I$ sous forme d'<b>arbre de partitions</b>, puis des <b>opérateurs connexes</b> qui agissent sur l'arbre.</p>
+<div class="def"><div class="lbl">Opérateur connexe</div>Opérateur de traitement d'images <b>non linéaire</b>, qui traite l'image à l'échelle de la <b>région</b> (et non du pixel) et qui <b>n'altère pas les contours</b> de l'image.</div>
+
+<h4>Partitions, raffinement, hiérarchies</h4>
+<ul>
+<li><b>Partition</b> de $\Omega\ne\emptyset$ : $P\subset2^\Omega$ non vide, éléments deux à deux disjoints, dont l'union est $\Omega$ (↔ relation d'équivalence). <b>Partition partielle</b> (ou générale) : union $\subseteq\Omega$ (partition d'un sous-ensemble).</li>
+<li><b>Raffinement</b> : $P_2\Subset P_1$ si $\forall X_2\in P_2,\exists X_1\in P_1,X_2\subseteq X_1$ (ordre partiel).</li>
+<li><b>Hiérarchie</b> : $P_0=\{\Omega\}$ et $i\le j\Rightarrow P_j\Subset P_i$ (suite emboîtée). Les nœuds $\Theta=\bigcup_iP_i$ ordonnés par $\subseteq$ forment un <b>arbre de partitions</b> (diagramme de Hasse).</li>
+<li><b>Coupe</b> d'un arbre : ensemble de nœuds <b>non comparables</b> (donc disjoints) ; toute coupe est une partition partielle. Une coupe = une <b>segmentation</b>.</li>
+</ul>
+<div class="key"><div class="lbl">Recette d'un opérateur connexe</div>(1) construire un arbre $T$ induit par une hiérarchie de partitions ; (2) <b>sélectionner des nœuds</b> / définir une coupe (par un <i>attribut</i> : aire, hauteur, contraste…) ; (3) <b>reconstruire</b> l'image à partir des nœuds retenus.</div>
+<p><b>Modèles vs représentations.</b> Un <b>modèle</b> encode l'image <b>sans perte et de façon réversible</b> (component trees, trees of shapes) — comme une transformée de Fourier : on transforme l'arbre, on reconstruit. Une <b>représentation</b> (binary partition trees, watershed trees, $\alpha$-trees) n'est pas réversible.</p>
+
+<h4>Component-tree (max-tree / min-tree)</h4>
+<div class="def"><div class="lbl">Construction</div>
+Image $I:\Omega\to\mathbb R$ (ou $\mathbb Z$). <b>Seuillages</b> successifs : $\Lambda^\circ_v(I)=\{p\mid I(p)\ge v\}$ (par valeurs supérieures → <b>max-tree</b>) ou $\Lambda^\bullet_v(I)=\{p\mid I(p)\lt v\}$ (valeurs inférieures → <b>min-tree</b>). Pour chaque $v$, les <b>composantes connexes</b> de $\Lambda_v$ forment une partition partielle $P_v$ ; $\Theta=\bigcup_vP_v$ ; le <b>component tree</b> est le diagramme de Hasse de $(\Theta,\subseteq)$. Nœud $X$ : support $X$ (ou « partie propre » $\rho(X)=X\setminus\bigcup_{Y\lhd X}Y$) et valeur $\eta(X)=\bigvee\{v\mid X\subseteq\Lambda_v(I)\}$.</div>
+<div class="thm"><div class="lbl">Reconstruction (réversible, $O(|P|)$)</div>
+$$I=\bigvee_{X\in\Theta}\eta(X)\cdot\mathbf 1_X=\sum_{X\in\Theta}\eta(X)\cdot\mathbf 1_{\rho(X)}$$
+Taille d'un component tree en mémoire : $O(|P|)$ (nœuds, arêtes, partie propre, valuation). Construction : algorithmes en $O(|P|\log|P|)$ (Carlinet 2014).</div>
+<figure class="fig"><div id="ctree"></div>
+<div class="ctl"><label>seuil $v$ = <input id="ctv" type="range" min="1" max="6" value="3"> <output id="ctvo">3</output></label>
+<label>filtre d'aire $\lambda$ = <input id="ctl" type="range" min="1" max="5" value="1"> <output id="ctlo">1</output></label></div>
+<div id="ctr" style="text-align:center;font-size:15px"></div>
+<figcaption>Signal 1D, max-tree. Barres colorées : composantes connexes de $\{F\ge v\}$ ; chaque couleur = un nœud de l'arbre. Courbe orange : image <b>reconstruite</b> après suppression des nœuds d'aire $\lt\lambda$ (nœuds grisés) — une <b>ouverture d'aire</b> : filtrage <b>anti-extensif</b> ($\hat F\le F$) qui ne déplace aucun contour.</figcaption></figure>
+
+<div class="xf" data-x="recon"></div>
+<div class="grid2">
+<div class="box plain"><div class="lbl">Filtrage = sélection de nœuds</div>$\hat I=\bigvee_{X\in\hat\Theta}\eta(X)\mathbf 1_X$ pour $\hat\Theta\subseteq\Theta$ : <b>anti-extensif</b> ($\hat I\le I$). Les nœuds sont choisis par un <b>attribut</b> (aire, hauteur…). Segmentation : remplacer $\eta(X)$ par 1 ; une <b>coupe</b> donne une partition partielle.</div>
+<div class="box plain"><div class="lbl">Tree of shapes</div>L'image est vue comme une <b>carte topographique</b> : les nœuds sont les régions bornées par une <b>ligne de niveau</b> (isohypse). Ils s'obtiennent en <b>saturant</b> (remplissant les trous de) tous les nœuds du max-tree et du min-tree. Nécessite le <b>théorème de Jordan</b> (un contour ferme une région) ⇒ adjacences duales.</div>
+</div>
+<div class="warn"><div class="lbl">Max-tree : comment lire la valeur d'un nœud</div>$\eta(X)$ = <b>le minimum de $F$ sur $X$</b> : un nœud est la composante connexe « maximale » à ce niveau. Un nœud-feuille = un maximum local (un « pic »). Racine = tout $\Omega$ au niveau minimum. Le min-tree est le même arbre pour $-F$.</div>
+
+<div class="box plain"><div class="lbl">Pour aller plus loin — séminaire LMR 2026 (N. Passat, « Arbres morphologiques de partitions partielles »)</div>
+<ul style="margin:0">
+<li>Component trees et trees of shapes sont des <b>modèles d'image</b> (triptyque « région / inclusion / valeur »). Le <b>complete tree of shapes</b> contient les nœuds des deux component trees avec la structure du tree of shapes ; le tree of shapes s'en déduit par classes d'équivalence (« même contour externe »). L'<b>adjacency tree</b> (Rosenfeld 1974) est la version binaire.</li>
+<li><b>Filtrer un tree of shapes</b> : supprimer simplement des nœuds ne marche pas (l'ordre des nœuds n'est pas corrélé à leurs valeurs ; inversions de gradient possibles) ⇒ on filtre par <b>fusion / revaluation</b> : un nœud supprimé est absorbé par son père (sa partie propre prend la valeur du père).</li>
+<li><b>Extensions</b> : ordre partiel sur les valeurs → component graph / multivalued component tree ; adjacences multiples ou non symétriques → component hypertrees, hiérarchies asymétriques.</li>
+<li><b>Usages</b> : filtrage par attributs (« ouverture d'aire », débruitage), segmentation par <b>coupe optimale</b> (TEP/CT, IRM…), et couplage avec l'apprentissage profond (cartes de caractéristiques, fonctions de perte, couches morphologiques).</li>
+</ul>
+<p style="font-size:14px;margin:.5em 0 0">Ces diapos sont un exposé de recherche : pour le DS, les <b>idées</b> (arbres de partitions, modèle sans perte, filtrage par sélection de nœuds, coupes) suffisent.</p></div>
+</section>
+
+<!-- ============================================ 6 -->
+<section class="chap" data-part="td">
+<h2><span class="num">6</span>Exercices type DS (avec corrections)</h2>
+
+<div class="ds"><div class="lbl">Exercice 1 — Image = vecteur</div>
+Une image RGB de $4\times3$ pixels (4 lignes, 3 colonnes). (a) Dimension $D$ de l'espace des images ? (b) Indice du pixel $(x_1,x_2)=(2,1)$ si on déroule par lignes (indices à partir de 0) ? (c) Taille de la matrice d'un opérateur qui passe cette image en niveaux de gris (moyenne des 3 canaux) ? Est-il inversible ?
+<details class="sol"><summary>Correction</summary><div>
+(a) $D=3\times4\times3=36$. (b) En ne comptant que l'indice spatial : $x_1\sigma_2+x_2=2\cdot3+1=7$ (puis 3 canaux : positions $21,22,23$ si on place les canaux consécutivement). (c) Entrée dans $\mathbb R^{36}$, sortie dans $\mathbb R^{12}$ : matrice $12\times36$, de rang 12 <b>non injective</b> (perd l'information de couleur) donc non inversible.</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 2 — Convolution</div>
+Signal $I=(1,3,2,0,4)$ (bords à 0), masque $N=\frac13(1,1,1)$. (a) Calculer $N*I$. (b) Écrire la matrice $5\times5$. (c) Est-elle inversible ? (d) Même question pour le gradient $G*I$, $G=(1,-1)$ avec $(GI)(x)=I(x)-I(x-1)$.
+<details class="sol"><summary>Correction</summary><div>
+(a) $\frac13(I(x-1)+I(x)+I(x+1))$ : $x_0:\frac{0+1+3}3=1{,}33$ ; $x_1:\frac{1+3+2}3=2$ ; $x_2:\frac{3+2+0}3=1{,}67$ ; $x_3:\frac{2+0+4}3=2$ ; $x_4:\frac{0+4+0}3=1{,}33$.<br>
+(b) $\frac13\begin{pmatrix}1&1&0&0&0\\1&1&1&0&0\\0&1&1&1&0\\0&0&1&1&1\\0&0&0&1&1\end{pmatrix}$ (tridiagonale de Toeplitz).<br>
+(c) <b>Non inversible</b> ici : les valeurs propres de cette matrice de Toeplitz tridiagonale sont $\frac13\big(1+2\cos\frac{k\pi}6\big)$, $k=1..5$, et pour $k=4$ on obtient $\frac13(1-1)=0$. Preuve directe : le vecteur $(1,-1,0,1,-1)$ est annulé (chaque ligne donne $0$). Le lissage « détruit » certaines images ; dans les autres cas il est invertible mais très mal conditionné (on amplifie le bruit à l'inversion) : on parle de <b>quasi-inversible</b>.<br>
+(d) Matrice bidiagonale (diagonale $1$, sous-diagonale $-1$), de déterminant $1$ : inversible (c'est la somme cumulée à l'inverse) si l'on garde le bord gauche ; si on utilise des bords périodiques, les images constantes sont annulées : singulière.</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 3 — Composition et séparabilité</div>
+(a) Montrer que le masque gaussien $\frac1{16}\bigl(\begin{smallmatrix}1&2&1\\2&4&2\\1&2&1\end{smallmatrix}\bigr)$ est séparable ; gain en nombre de multiplications ? (b) Que vaut deux applications successives de $\frac14(1,2,1)$ ?
+<details class="sol"><summary>Correction</summary><div>
+(a) $\bigl(\begin{smallmatrix}1\\2\\1\end{smallmatrix}\bigr)\bigl(\begin{smallmatrix}1&2&1\end{smallmatrix}\bigr)=\bigl(\begin{smallmatrix}1&2&1\\2&4&2\\1&2&1\end{smallmatrix}\bigr)$ : on applique $\frac14(1,2,1)$ horizontalement puis verticalement. Coût par pixel : $3+3=6$ au lieu de $9$ (en général $2k$ au lieu de $k^2$).<br>
+(b) $(1,2,1)*(1,2,1)=(1,4,6,4,1)$, normalisé par $\frac1{16}$ : masque de taille 5 (binomial, qui approche une gaussienne).</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 4 — Classification et problèmes inverses</div>
+Pour chacun : linéaire ? convolutif ? inversible ? type de problème. (a) multiplication par 2 ; (b) négatif ; (c) translation d'un pixel avec bords périodiques ; (d) seuillage ; (e) sous-échantillonnage ×2 ; (f) défloutage ; (g) débruitage.
+<details class="sol"><summary>Correction</summary><div>
+(a) linéaire, convolutif (masque $[2]$), inversible. (b) <b>affine</b> non linéaire ($v\mapsto255-v$), spectral, inversible ; linéaire en coordonnées homogènes. (c) linéaire, matrice de permutation, <b>inversible</b> ; c'est aussi une convolution (par $\delta_1$) avec bords périodiques. (d) <b>non linéaire</b>, spectral, non injectif. (e) linéaire, non convolutif, $\frac n2\times n$, non injectif. (f) problème <b>inverse</b> avec $H$ = convolution (quasi-)inversible : $X=H^{-1}Y$ ou optimisation régularisée. (g) problème inverse avec $H$ non inversible : $\arg\min\|H\tilde X-Y\|+\|\nabla\tilde X\|$ (régularisation).</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 5 — Adjacences et Jordan</div>
+Image $7\times7$ : le fond est 0 ; l'objet est l'anneau des pixels $(r,c)$ avec $|r-3|+|c-3|=2$ (8 pixels, losange). Donner pour chaque couple d'adjacences (objet, fond) le nombre de composantes de l'objet et du fond ; lesquelles vérifient Jordan ?
+<details class="sol"><summary>Correction</summary><div>
+Pixels de l'anneau : $(1,3),(2,2),(2,4),(3,1),(3,5),(4,2),(4,4),(5,3)$ ; voisins diagonaux deux à deux. <b>Objet :</b> en 4-adjacence, 8 composantes (aucun pixel n'a de voisin 4 dans l'anneau) ; en 8-adjacence, <b>1</b> (anneau fermé). <b>Fond</b> (avec un cadre de zéros autour) : en 4-adjacence, <b>2</b> composantes (intérieur $\{(2,3),(3,2),(3,3),(3,4),(4,3)\}$ et extérieur) ; en 8-adjacence, <b>1</b> (les pixels $(2,3)$ et $(1,2)$ sont diagonaux : fuite).<br>
+(4,4) : 8 et 2 ✘ ; (4,8) : 8 et 1 ✘ ; (8,8) : 1 et 1 ✘ (la courbe ne sépare pas) ; <b>(8,4) : 1 et 2 ✔</b> (une courbe connexe, deux régions). C'est le couple dual à utiliser.</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 6 — Morphologie binaire 1D</div>
+$X=\{1,2,3,5,6,9\}\subset\mathbb Z$, $B=\{-1,0,1\}$. Calculer $X\oplus B$, $X\ominus B$, $X\circ B$, $X\bullet B$, et vérifier la chaîne d'inclusions.
+<details class="sol"><summary>Correction</summary><div>
+$X\oplus B=\{0,1,\dots,10\}$ (chaque point étale sur 3 ; les trous en $4,7,8$ sont comblés). $X\ominus B=\{p\mid p-1,p,p+1\in X\}=\{2\}$ (seul $2$ a ses deux voisins dans $X$). $X\circ B=\{2\}\oplus B=\{1,2,3\}$ (les pics $5,6$ et $9$, plus petits que $B$, sont supprimés). $X\bullet B=(X\oplus B)\ominus B=\{0..10\}\ominus B=\{1,\dots,9\}$. Chaîne : $\{2\}\subseteq\{1,2,3\}\subseteq X\subseteq\{1..9\}\subseteq\{0..10\}$ ✔. Gradient centré : $\{0..10\}\setminus\{2\}$.</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 7 — Morphologie en niveaux de gris</div>
+$F=(2,2,3,7,3,2,2,5,5,4)$, fenêtre $B=\{-1,0,1\}$. Calculer dilatation, érosion, ouverture (bords : on ignore les pixels hors image).
+<details class="sol"><summary>Correction</summary><div>
+Dilatation (max sur 3) : $(2,3,7,7,7,3,5,5,5,5)$. Érosion (min sur 3) : $(2,2,2,3,2,2,2,2,4,4)$. Ouverture = dilatation de l'érosion : avec $\varepsilon(F)=(2,2,2,3,2,2,2,2,4,4)$, le max sur 3 voisins donne $\gamma(F)=(2,2,3,3,3,2,2,4,4,4)$. Le pic « 7 » (largeur 1) est rabaissé à 3 ; le plateau « 5,5 » (largeur 2, plus étroit que la fenêtre de 3) est rabaissé à 4 ; et bien $\gamma(F)\le F$ partout ✔.</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 8 — Component tree et ouverture d'aire</div>
+$F=(2,5,3,4,1,3,6,6,2,4)$ (1D, adjacence = voisins). (a) Construire le max-tree. (b) Appliquer le filtrage « supprimer les nœuds d'aire $\lt2$ ».
+<details class="sol"><summary>Correction</summary><div>
+(a) Composantes de $\{F\ge v\}$ : $v=1$ : $[0..9]$ (aire 10, $\eta=1$) ; $v=2$ : $[0..3]$ ($\eta=2$) et $[5..9]$ ($\eta=2$) ; $v=3$ : $[1..3]$, $[5..7]$ ($\eta=3$), $[9]$ ; $v=4$ : $[1]$, $[3]$, $[6..7]$, $[9]$ ; $v=5$ : $[1]$, $[6..7]$ ; $v=6$ : $[6..7]$. Nœuds (support, $\eta$, aire) : $([0..9],1,10)$ racine ; enfants $([0..3],2,4)$ et $([5..9],2,5)$ ; $[0..3]\to([1..3],3,3)$ ; $[1..3]\to([1],5,1)$ et $([3],4,1)$ ; $[5..9]\to([5..7],3,3)$ et $([9],4,1)$ ; $[5..7]\to([6..7],6,2)$. 9 nœuds, 4 feuilles = les 4 maxima locaux (positions 1, 3, 6-7, 9).<br>
+(b) Aire $\lt2$ : on supprime $[1],[3],[9]$ (pics isolés). Reconstruction $\hat F(x)=\max\{\eta(X)\mid x\in X\text{ conservé}\}$ : $\hat F=(2,3,3,3,1,3,6,6,2,2)$ — chaque pic supprimé est ramené au niveau de son père ($5\to3$, $4\to3$, $4\to2$). On a bien $\hat F\le F$ et aucun contour déplacé (le plateau $6,6$ est intact).</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 9 — Géométrie discrète et transformations</div>
+(a) Pourquoi le périmètre d'un disque discret compté en arêtes de pixels tend-il vers $8\rho$ et non $2\pi\rho$ ? (b) Rotation d'une image : modèle direct ou inverse en pratique, et pourquoi ? (c) Interpolation bilinéaire : $F_{00}=10$, $F_{10}=20$, $F_{01}=30$, $F_{11}=40$ ; valeur en $(a,b)=(0{,}25;0{,}5)$ ?
+<details class="sol"><summary>Correction</summary><div>
+(a) Le bord est un « escalier » : sa longueur en $\ell^1$ (somme des segments horizontaux et verticaux) vaut, pour un cercle, 4 fois le diamètre limite en projection : $4\cdot2\rho=8\rho$ ; l'escalier ne converge pas en longueur vers la courbe, même s'il converge au sens de la forme. Mesure <b>non convergente</b> (multigrille) ; alternative : couverture tangentielle.<br>
+(b) <b>Modèle inverse</b> (eulérien) : on parcourt les pixels de <b>sortie</b> et on lit $F(T^{-1}(y))$ ⇒ aucun trou, pas de conflit ; le modèle direct laisse des pixels vides (non-surjectivité) et des collisions. On interpole car $T^{-1}(y)$ est réel.<br>
+(c) $(0{,}75)(0{,}5)10+(0{,}25)(0{,}5)20+(0{,}75)(0{,}5)30+(0{,}25)(0{,}5)40=3{,}75+2{,}5+11{,}25+5=\mathbf{22{,}5}$.</div></details></div>
+</section>
+
+<!-- ============================================ 7 -->
+<!--AN:an03:START-->
+<section class="chap" id="annales03" data-part="annales">
+<h2><span class="num">7b</span>Annales : l'examen de 2024 et l'examen final (avec corrections)</h2>
+<p class="lead">Deux sujets d'examen de traitement d'images. Le premier (<b>examen 2024, sur une image de satellite</b>) mélange calculs de tailles, vecteurs, opérateurs linéaires et petits algorithmes à imaginer. Le second (<b>examen final</b>) est plus formel : opérateurs linéaires, séparabilité d'un noyau, géométrie discrète, filtres itérés, extraction de contours. Le second dispose d'une correction fournie (reprise, vérifiée et complétée ci-dessous) ; pour le premier, <b>aucun corrigé n'était fourni : les réponses ci-dessous sont rédigées par mes soins</b> à partir du cours, à comparer avec le tien. Cherche d'abord, puis ouvre.</p>
+
+<h3 id="sec-an03-2024">Examen de 2024 : une image de satellite (120 min)</h3>
+<p>Image 2D prise depuis un satellite, représentant un rectangle de $3\ \text{km}\times2\ \text{km}$ du sol, <b>isotrope</b>, de $24\,000\,000$ pixels.</p>
+
+<div class="box ds"><div class="lbl">Questions 1 à 4 — Tailles, résolution, quantification</div>
+<ol>
+<li>Quelle est la taille de l'image (largeur, hauteur) ? Quelle est la résolution des pixels ?</li>
+<li>Quatre capteurs (vert V, bleu B, rouge R, proche infrarouge I), chacun avec une dynamique de $0$ à $65\,535$. Combien d'octets par pixel ? Taille du fichier non compressé en Mo ?</li>
+<li>Passage à une image en niveaux de gris qui ne tient compte que de la lumière <b>visible</b>, avec la même dynamique $0$–$65\,535$. Quelle formule ? Taille du fichier ? Ratio entre le nombre de niveaux de gris et le nombre de couleurs distinctes de l'image initiale ?</li>
+<li>Quantification de $[0,65\,535]$ vers $[0,255]$ : quelle fonction de transfert ? Nombre de valeurs possibles (gris, couleur) ? Tailles des fichiers ?</li>
+</ol>
+<details class="sol"><summary>Correction</summary><div>
+<p><b>Q1.</b> Isotrope : les pixels sont carrés, donc largeur et hauteur sont dans le rapport $3:2$. Avec $w\times h=24\cdot10^6$ et $w=\frac32h$ : $\frac32h^2=24\cdot10^6$, $h^2=16\cdot10^6$, <b>$h=4000$ et $w=6000$</b>. Résolution : $3000\ \text{m}/6000=\mathbf{0{,}5\ m}$ par pixel (vérification : $2000/4000=0{,}5$ ✓).</p>
+<p><b>Q2.</b> Une dynamique de $0$ à $65\,535=2^{16}-1$ tient sur $16$ bits $=2$ octets. Quatre bandes : $4\times2=\mathbf8$ octets par pixel. Fichier : $24\cdot10^6\times8=192\cdot10^6$ octets, soit <b>192 Mo</b>.</p>
+<p><b>Q3.</b> Les bandes visibles sont V, B, R (on <b>exclut</b> le proche infrarouge). On prend par exemple la moyenne ou, mieux, la <b>luminance</b> $g=0{,}299\,R+0{,}587\,V+0{,}114\,B$ (combinaison convexe : les valeurs restent dans $[0,65\,535]$ ; on arrondit à l'entier le plus proche). Deux octets (16 bits) par pixel : $24\cdot10^6\times2=$ <b>48 Mo</b>. Le nombre de niveaux de gris est $2^{16}=65\,536$ ; le nombre de couleurs distinctes de l'image initiale est $(2^{16})^4=2^{64}$. Le ratio vaut $2^{16}/2^{64}=2^{-48}\approx3{,}6\cdot10^{-15}$.</p>
+<p><b>Q4.</b> Fonction de transfert linéaire : $f_8(v)=\bigl\lfloor\frac{255\,v}{65\,535}\bigr\rfloor=\bigl\lfloor\frac v{257}\bigr\rfloor$ (ou arrondi à l'entier le plus proche ; décaler de 8 bits, $\lfloor v/256\rfloor$, convient aussi). Valeurs possibles : $2^8=256$ niveaux de gris ; $256^4=2^{32}\approx4{,}3\cdot10^9$ couleurs. Fichiers : niveaux de gris $24\cdot10^6\times1=$ <b>24 Mo</b> ; couleur $4\times24\cdot10^6=$ <b>96 Mo</b>.</p></div></details></div>
+
+<div class="box ds"><div class="lbl">Questions 5 à 8 — Image vecteur et opérateurs linéaires</div>
+<ol start="5">
+<li>Une image en niveaux de gris est un tableau 2D de $\ell$ lignes et $c$ colonnes ; on peut aussi la ranger dans un tableau 1D de $p$ cases en déroulant les lignes. Lien entre $\ell,c,p$ ? Formules de passage 2D ↔ 1D ? Généralisation à $n$ dimensions ?</li>
+<li>L'image est un vecteur : dimension de l'espace, base, expression de l'image ?</li>
+<li>Parmi : identité, négatif, filtre gaussien, filtre médian, dérivée selon une dimension — lesquels sont linéaires ? Forme de la matrice de chacun.</li>
+<li>Inversibilité : lecture sur le déterminant ? Lesquels sont inversibles, presque inversibles, pourquoi ? Lien avec le rang.</li>
+</ol>
+<details class="sol"><summary>Correction</summary><div>
+<p><b>Q5.</b> $p=\ell\times c$. Avec des indices à partir de $0$ (ligne $i\in[0,\ell-1]$, colonne $j\in[0,c-1]$) : $\boxed{k=i\,c+j}$ ; inversement $i=\lfloor k/c\rfloor$ (quotient) et $j=k\bmod c$ (reste). En dimension $n$ avec des tailles $d_1,\dots,d_n$ : $k=x_1\,d_2d_3\cdots d_n+x_2\,d_3\cdots d_n+\dots+x_{n-1}d_n+x_n$ (poids = produit des tailles des dimensions suivantes) ; on retrouve les $x_i$ par divisions euclidiennes successives. <i>Exemple :</i> $\ell=3,c=4$ : $(i,j)=(2,1)\mapsto k=9$ et $9=2\times4+1$ ✓.</p>
+<p><b>Q6.</b> L'espace est $\mathbb R^{p}$ avec $p=\ell c$ (donc de dimension $24\cdot10^6$ ici). Base : la base canonique $(\mathbf e_{ij})$ des images « impulsions » valant $1$ au pixel $(i,j)$ et $0$ ailleurs (images de Dirac). L'image est $I=\sum_{i,j}I(i,j)\,\mathbf e_{ij}$ : ses coordonnées sont les niveaux de gris.</p>
+<p><b>Q7.</b> Un opérateur est linéaire s'il vérifie $T(\lambda I+\mu J)=\lambda T(I)+\mu T(J)$.</p>
+<div class="tw"><table>
+<tr><th>Opérateur</th><th class="c">Linéaire ?</th><th>Pourquoi / forme de la matrice</th></tr>
+<tr><td>identité</td><td class="c">oui</td><td>matrice $\mathrm{Id}$ (diagonale de 1)</td></tr>
+<tr><td>négatif $g=255-f$</td><td class="c">non (affine)</td><td>$T(0)=255\ne0$ ; la partie $-\mathrm{Id}$ est linéaire mais le décalage $255$ ne l'est pas</td></tr>
+<tr><td>filtre gaussien</td><td class="c">oui</td><td>convolution : matrice <b>bande</b>, symétrique, des poids du noyau répétés le long des diagonales (lignes décalées)</td></tr>
+<tr><td>filtre médian</td><td class="c">non</td><td>la médiane de la somme n'est pas la somme des médianes : sur une fenêtre de 3, $\mathrm{med}(1,0,0)=0$ et $\mathrm{med}(0,0,1)=0$, mais $\mathrm{med}\bigl((1,0,0)+(0,0,1)\bigr)=\mathrm{med}(1,0,1)=1$</td></tr>
+<tr><td>dérivée selon une dimension</td><td class="c">oui</td><td>différences finies : $-1$ et $+1$ sur deux diagonales voisines</td></tr>
+</table></div>
+<p><b>Q8.</b> Un opérateur linéaire est inversible (bijectif) ssi le <b>déterminant</b> de sa matrice est non nul, c'est-à-dire ssi la matrice est de <b>rang plein</b> $p$. <i>Identité</i> : inversible (rang $p$). <i>Négatif</i> : $-\mathrm{Id}$ inversible, et $g\mapsto255-g$ est bijective (c'est une involution). <i>Dérivée</i> : <b>presque inversible</b> : elle annule les images constantes, donc son noyau est de dimension $1$ et son rang est $p-1$ ; on peut retrouver $I$ <b>à une constante près</b>. <i>Gaussien</i> : le déterminant n'est pas nul en théorie, mais la matrice a des valeurs propres <b>extrêmement petites</b> (les hautes fréquences sont presque détruites) : elle est mal conditionnée, « presque non inversible » en pratique (l'inverse amplifie le bruit). Le médian n'est pas linéaire, la question ne se pose pas.</p></div></details></div>
+
+<div class="box ds"><div class="lbl">Questions 9 à 12 — Problèmes inverses et algorithmes</div>
+<ol start="9">
+<li>L'image est floue (flou gaussien connu, PSF identique partout). Avec $I_g$ l'image parfaite, $I$ l'image réelle et $f$ la PSF : relation matrice/vecteurs ? Si la matrice de $f$ est quasi inversible, quelle procédure pour déflouter ?</li>
+<li>Série d'images prises chaque jour pendant un an, altérée par (1) des nuages qui occultent le sol, (2) des variations d'intensité dues aux heures d'acquisition. Algorithme de correction de chacun.</li>
+<li>Un relevé LIDAR donne un nuage de points 3D $(x,y,z)$ non structuré : algorithme pour intégrer l'altitude $z$ dans l'image couleur.</li>
+<li>L'image enrichie a 5 canaux (4 spectraux + altitude) : algorithme de classification (eau, montagnes, plaines, cultures, forêts).</li>
+</ol>
+<details class="sol"><summary>Correction</summary><div>
+<p><b>Q9.</b> Le flou est une convolution, donc un opérateur linéaire : $\mathbf I=H\,\mathbf I_g$ (en vecteurs, $H$ la matrice de convolution de la PSF $f$). On voudrait $\mathbf I_g=H^{-1}\mathbf I$. Comme $H$ est seulement <b>quasi inversible</b> (valeurs propres minuscules, plus le bruit), on n'inverse pas brutalement : on utilise une <b>pseudo-inverse</b> ou une inversion <b>régularisée</b>, par exemple la méthode de Tikhonov $\mathbf I_g\simeq(H^TH+\lambda\,\mathrm{Id})^{-1}H^T\mathbf I$ (avec $\lambda>0$ qui bride l'amplification du bruit), ou un filtre de Wiener, ou l'inversion tronquée par SVD (on ignore les plus petites valeurs singulières).</p>
+<p><b>Q10.</b> <i>Nuages</i> : un pixel est nuageux seulement certains jours : <b>filtre médian temporel</b> (pour chaque pixel, médiane de ses valeurs sur la série) ; ou on <b>détecte</b> les nuages (pixels très clairs, par seuillage puis morphologie pour consolider le masque) et on remplace les valeurs masquées par interpolation temporelle (jours voisins). <i>Intensité</i> : <b>normalisation radiométrique</b> : on ramène chaque image sur une image de référence par <b>spécification d'histogramme</b>, ou par une transformation affine $I'=aI+b$ choisie pour que moyenne et écart-type correspondent à ceux de la référence (calculés sur des zones stables, sans nuage).</p>
+<p><b>Q11.</b> Il faut passer d'un nuage non structuré à une <b>grille</b> alignée sur les pixels. (1) Recaler les repères (mêmes coordonnées géographiques) et fixer la maille (ici $0{,}5$ m). (2) Pour chaque pixel, regrouper les points LIDAR tombant dans sa maille et leur appliquer un résumé : moyenne, maximum ou médiane de $z$. (3) Les pixels <b>sans point</b> sont complétés par interpolation (plus proche voisin, linéaire sur une triangulation de Delaunay, ou inpainting). On obtient un cinquième canal $z(i,j)$.</p>
+<p><b>Q12.</b> Classification <b>supervisée</b> par pixel (ou par région). (1) Construire des descripteurs : les 5 canaux, des indices dérivés (par exemple $\mathrm{NDVI}=\frac{I-R}{I+R}$, élevé pour la végétation), la pente calculée sur $z$, de la texture. (2) Constituer un jeu d'apprentissage avec des zones étiquetées (eau, montagne, plaine, culture, forêt). (3) Entraîner un classifieur (forêt aléatoire, SVM, réseau de neurones) et l'appliquer à tous les pixels. (4) Régulariser la carte obtenue (filtre médian ou ouverture/fermeture morphologique, ou classification par régions après une segmentation). Les indices utiles : l'eau est sombre dans l'infrarouge et plate ; la montagne a une altitude et une pente fortes ; la forêt a un NDVI élevé et une texture irrégulière ; la culture a un NDVI élevé, une texture régulière et une faible pente. Variante non supervisée : $k$-moyennes dans l'espace des descripteurs, puis on étiquette chaque classe à la main.</p></div></details></div>
+
+<h3 id="sec-an03-final">L'examen final : correction détaillée</h3>
+<div class="box ds"><div class="lbl">Exercice 1 — Opérateurs linéaires et modélisation d'image</div>
+Soit $I:\Omega\to\mathbb Z$ définie sur $\Omega=[\![-k,k]\!]^n\subset\mathbb Z^n$. (1) Dimension de l'espace des images ? (2) Une base ? (3) Écrire $I$ comme combinaison linéaire. (4) Définir la fonction de transfert $\sigma$ qui à une image associe un vecteur. (5) Définir $\sigma^{-1}$.
+<details class="sol"><summary>Correction</summary><div>
+<p><b>(1)</b> Chaque coordonnée prend $2k+1$ valeurs ($-k,\dots,k$), donc $|\Omega|=(2k+1)^n$ et l'espace des images est de dimension $d=(2k+1)^n$ (par ex. $n=2,k=1$ : $d=9$, image $3\times3$ ; $n=2,k=2$ : $d=25$).</p>
+<p><b>(2)</b> La base canonique $\{\delta_p\}_{p\in\Omega}$ avec $\delta_p(x)=1$ si $x=p$, $0$ sinon : $d$ éléments, chacun étant une image noire avec un seul pixel à $1$.</p>
+<p><b>(3)</b> $I=\sum_{p\in\Omega}I(p)\,\delta_p$. On le vérifie en un point $x$ : $\sum_pI(p)\delta_p(x)=I(x)$ car tous les termes sont nuls sauf $p=x$.</p>
+<p><b>(4)</b> On fixe un ordre sur $\Omega$ (par exemple lexicographique) : $p_1,\dots,p_d$. Alors $\sigma:I\mapsto(I(p_1),\dots,I(p_d))^T\in\mathbb Z^d$. Pour $n=2,k=1$ avec l'ordre lexicographique : $\sigma(I)=(I(-1,-1),I(-1,0),I(-1,1),I(0,-1),I(0,0),I(0,1),I(1,-1),I(1,0),I(1,1))^T$.</p>
+<p><b>(5)</b> $\sigma^{-1}(v)=I_v$ avec $I_v(p_i)=v_i$ ; on vérifie $\sigma^{-1}\circ\sigma=\mathrm{id}$.</p></div></details></div>
+
+<div class="box ds"><div class="lbl">Exercice 2 — Filtrage séparable</div>
+Pour $n=2$, on applique à $I$ un lissage pseudo-gaussien de support $3\times3$ avec le noyau $H=\begin{pmatrix}1&3&1\\3&9&3\\1&3&1\end{pmatrix}$. (1) Décomposer $H$ en noyaux séparables. (2) Donner les matrices $M_1$ et $M_2$ associées (image $3\times3$). (3) Que valent les espaces de départ $X$ et d'arrivée $Y$ ? (4) Exprimer $G$.
+<details class="sol"><summary>Correction</summary><div>
+<p><b>(1) Séparabilité.</b> Un noyau est séparable si $H(i,j)=h_1(i)\,h_2(j)$, c'est-à-dire si toutes ses lignes sont proportionnelles. Ici la ligne 2 vaut $3\times$ la ligne 1 et la ligne 3 vaut la ligne 1 : $H=h_1h_2^T$ avec $h_1=\begin{pmatrix}1\\3\\1\end{pmatrix}$ (vertical) et $h_2=(1\ 3\ 1)$ (horizontal). Vérification : $h_1h_2^T$ a pour première ligne $1\cdot(1,3,1)$, deuxième $3\cdot(1,3,1)=(3,9,3)$ ✓. Pour une vraie moyenne pondérée on diviserait par la somme des coefficients, $1+3+1+3+9+3+1+3+1=25=(1+3+1)^2$.</p>
+<p><b>(2) Matrices.</b> Rangeons l'image $3\times3$ ligne par ligne ($d=9$). Soit $T=\begin{pmatrix}3&1&0\\1&3&1\\0&1&3\end{pmatrix}$ la matrice du filtre $(1,3,1)$ en 1D (pixels hors image pris à $0$). La convolution <b>horizontale</b> agit séparément sur chaque ligne : $M_1=\mathrm{diag}(T,T,T)=I_3\otimes T$. La convolution <b>verticale</b> mélange les lignes voisines : $M_2=\begin{pmatrix}3I_3&I_3&0\\I_3&3I_3&I_3\\0&I_3&3I_3\end{pmatrix}=T\otimes I_3$ (diagonales décalées de la largeur de l'image). <i>Si l'on remplace les pixels hors image par une copie du pixel de bord</i> (réplication), les coins de $T$ deviennent $4$ au lieu de $3$.</p>
+<p><b>(3)</b> $X=Y=\{\text{images }\Omega\to\mathbb Z\}\simeq\mathbb Z^d$ avec $d=(2k+1)^2$ (on peut prendre $Y=\mathbb Q^d$ ou $\mathbb R^d$ si l'on normalise par $25$).</p>
+<p><b>(4)</b> $G=\sigma^{-1}\circ M_2\circ M_1\circ\sigma$. Les deux convolutions 1D commutent, $M_2M_1=M_1M_2=T\otimes T$ est la matrice de la convolution 2D complète. <b>Intérêt</b> : un noyau séparable $n\times n$ coûte $2n$ multiplications par pixel au lieu de $n^2$.</p></div></details></div>
+
+<div class="box ds"><div class="lbl">Exercice 3 — Géométrie sur les images discrètes</div>
+Soit $p\in\mathbb Z^n$. (1) Quels sont les points $q$ tels que $\ell_1(p-q)\le1$ ? (2) Quels sont les points tels que $\ell_\infty(p-q)\le1$ ? (3) Comment décrire un pavage <b>hexagonal</b> sur une grille carrée ?
+<details class="sol"><summary>Correction</summary><div>
+<p><b>(1)</b> $\ell_1(d)=\sum|d_i|\le1$ ($d=p-q\in\mathbb Z^n$) : soit $d=0$ (1 vecteur), soit une seule composante vaut $\pm1$ et les autres $0$ ($2n$ vecteurs). Au total <b>$2n+1$ points</b> : $5$ en 2D (le pixel et ses 4 voisins : la <b>4-connexité</b>), $7$ en 3D (la <b>6-connexité</b>).</p>
+<p><b>(2)</b> $\ell_\infty(d)=\max|d_i|\le1$ : chaque composante est dans $\{-1,0,1\}$, soit <b>$3^n$ points</b> : $9$ en 2D (<b>8-connexité</b>), $27$ en 3D (<b>26-connexité</b> : $6$ faces, $12$ arêtes, $8$ coins, plus le centre).</p>
+<p><b>(3) Hexagones.</b> Chaque cellule hexagonale a $6$ voisins. Deux représentations courantes. <i>Coordonnées décalées</i> : on garde $\mathbb Z^2$ (ligne $i$, colonne $j$), les deux voisins de la même ligne $(i,j\pm1)$, plus deux voisins sur la ligne du dessus et deux sur celle du dessous dont les colonnes dépendent de la <b>parité de la ligne</b> : pour $i$ pair, $(i\pm1,j-1)$ et $(i\pm1,j)$ ; pour $i$ impair, $(i\pm1,j)$ et $(i\pm1,j+1)$ (selon la convention de décalage choisie). <i>Coordonnées axiales</i> $(q,r)$ : les 6 voisins sont $(q\pm1,r)$, $(q,r\pm1)$, $(q+1,r-1)$, $(q-1,r+1)$, et la distance hexagonale vaut $\frac12\bigl(|\Delta q|+|\Delta r|+|\Delta q+\Delta r|\bigr)=\max\bigl(|\Delta q|,|\Delta r|,|\Delta q+\Delta r|\bigr)$ : les voisins sont exactement les points à distance $1$. (<i>Le corrigé fourni donne une description plus vague de cette question.</i>)</p></div></details></div>
+
+<div class="box ds"><div class="lbl">Exercice 4 — Filtres itérés : $F^k$ converge-t-il quand $k\to\infty$ ?</div>
+Soit $F$ un filtre. Est-ce que $F^k$ converge quand $k\to\infty$, et peut-on expliciter $F^\infty$, si $F$ est : (1) un filtre médian ? (2) un filtre moyen ? (3) idempotent ? (4) antiextensif ?
+<details class="sol"><summary>Correction</summary><div>
+<p><b>Rappels.</b> $F$ est <b>idempotent</b> si $F\circ F=F$ ; <b>extensif</b> si $F(I)\ge I$, <b>antiextensif</b> si $F(I)\le I$ (pixel par pixel) ; <b>croissant</b> si $I\le J\Rightarrow F(I)\le F(J)$.</p>
+<p><b>(3) Idempotent.</b> Par récurrence $F^k=F$ pour tout $k\ge1$ : la suite est <b>stationnaire dès le premier pas</b> et $F^\infty=F$ (ouverture, fermeture, seuillage…).</p>
+<p><b>(4) Antiextensif.</b> $F^{k+1}(I)=F(F^k(I))\le F^k(I)$ : la suite $(F^k(I))_k$ est <b>décroissante</b> pixel par pixel. Les valeurs sont dans $\mathbb R^+$ (donc minorées par $0$) : la suite converge, vers $F^\infty(I)=\inf_kF^k(I)$. On <b>ne peut pas toujours l'expliciter</b> : cela dépend de $F$. Si $F$ est de plus idempotent, $F^\infty=F$. Exemple : l'érosion par un élément structurant $3\times3$ centré : $F^k$ est l'érosion par l'élément « dilaté $k$ fois », qui finit par recouvrir tout le domaine, d'où $F^\infty(I)=\min(I)\cdot\mathbf 1$ (image constante égale au minimum), si le bord est traité par réplication ou en ignorant l'extérieur.</p>
+<p><b>(2) Moyen.</b> Le moyenneur est linéaire de matrice $A$ symétrique à coefficients positifs de somme 1 sur chaque ligne ; ses valeurs propres sont de module $\le1$, la valeur propre $1$ correspondant aux images constantes. Itérer lisse de plus en plus : $F^k(I)\to$ une image <b>constante</b>. Si le bord est traité de façon à conserver la somme (périodique, ou par symétrie), cette constante est la <b>moyenne globale</b> $\bar I$ : $F^\infty(I)=\bar I\cdot\mathbf 1$. La convergence est géométrique, de taux la plus grande valeur propre $<1$.</p>
+<p><b>(1) Médian.</b> Le corrigé fourni affirme que le médian itéré converge vers une <b>« image racine »</b> $F^\infty(I)$, point fixe de $F$ (chaque pixel égale la médiane de son voisinage), formée de zones constantes séparées par des bords nets, en un nombre <b>fini</b> d'itérations puisque l'image est à valeurs discrètes et bornées. (Rigoureusement, c'est démontré en 1D ; en 2D c'est admis pour les voisinages usuels.) Contrairement au moyenneur, le médian <b>préserve les contours</b>.</p></div></details></div>
+
+<div class="box ds"><div class="lbl">Exercice 5 — Cas d'étude : extraire une courbe polygonale fermée simple</div>
+Proposer une procédure qui produit, à partir d'une image en niveaux de gris, une courbe polygonale fermée simple (homéomorphe à un cercle).
+<details class="sol"><summary>Correction</summary><div>
+<p>Une chaîne en cinq étapes : $I\to I_s\to E\to E_c\to C\to P$.</p>
+<ol>
+<li><b>Prétraitement</b> (réduire le bruit sans détruire les contours) : filtre gaussien $G_\sigma*I$, ou médian (bruit « sel et poivre »), ou bilatéral.</li>
+<li><b>Détection de contours</b> : gradient (Sobel), norme $|\nabla I|=\sqrt{G_x^2+G_y^2}$, suppression des non-maxima, seuillage par hystérésis (Canny) ; ou gradient morphologique $\delta_B(I)-\varepsilon_B(I)$.</li>
+<li><b>Nettoyage morphologique</b> : fermeture $\varphi_B=\varepsilon_B\circ\delta_B$ pour boucher les trous, ouverture $\gamma_B=\delta_B\circ\varepsilon_B$ pour supprimer les petits artefacts.</li>
+<li><b>Extraction d'un contour fermé</b> : suivi de contour d'une composante connexe (algorithme de Moore) qui garantit une boucle ; ou contour actif (« snake ») initialisé par un cercle et qui colle aux contours en minimisant une énergie.</li>
+<li><b>Approximation polygonale</b> : Douglas–Peucker : relier premier et dernier point, chercher le point le plus éloigné du segment, si sa distance dépasse $\epsilon$ on découpe récursivement, sinon on garde le segment.</li>
+</ol>
+<p><b>Garantie topologique</b> : courbe <i>fermée</i> (le dernier point est voisin du premier), <i>simple</i> (pas d'auto-intersection) ; si plusieurs contours apparaissent, on garde le plus grand.</p></div></details></div>
+<div class="warn"><div class="lbl">Ce que dit la correction fournie, et ce que j'ai complété</div>
+Le corrigé de l'examen final est repris ici, mais quelques points sont soit non démontrés, soit imprécis ; je les ai repris avec leurs hypothèses : la convention de bord des matrices $M_1,M_2$ (zéros ou réplication), la valeur de $F^\infty$ pour le filtre moyen (la moyenne globale suppose un bord qui conserve la somme), la convergence du médian itéré (démontrée en 1D seulement), et le pavage hexagonal (décrit ici en coordonnées décalées et axiales).</div>
+</section>
+
+<!--AN:an03:END-->
+
+<section class="chap">
+<h2><span class="num">8</span>Fiche de survie avant le DS</h2>
+<div class="tw"><table>
+<tr><th>Thème</th><th>À retenir</th></tr>
+<tr><td>Image</td><td>$F:\Omega\to V$ ; numérique : $\mathbb Z^d\to\mathbb Z^k$ ; vecteur de $\mathbb R^D$, $D=k\prod\sigma_i$</td></tr>
+<tr><td>Problèmes</td><td>direct $?=HX$ ; inverse $Y=H?$ (optimisation + régularisation si $H$ non inversible)</td></tr>
+<tr><td>Familles de $H$</td><td>spectral (pixel par pixel) · linéaire (matrice) · non linéaire (selon le contenu)</td></tr>
+<tr><td>Discret</td><td>Voronoi/Delaunay ; adjacences 4/8 (2D), 6/18/26 (3D) ; Jordan ⇒ (4,8) ou (8,4)</td></tr>
+<tr><td>Mesures</td><td>aire convergente, périmètre non convergent ($8\rho$) ; normales/courbures : approximation intégrale</td></tr>
+<tr><td>Transformations</td><td>direct (trous, conflits) vs inverse + interpolation (bilinéaire)</td></tr>
+<tr><td>Linéaire</td><td>matrice $k\times n$, colonnes = images de la base ; convolution = colonne décalée ; séparable, composition, bords</td></tr>
+<tr><td>Morphologie</td><td>$\oplus$ = max local, $\ominus$ = min local ; $\gamma=\delta\varepsilon$, $\varphi=\varepsilon\delta$ ; $X\ominus B\subseteq X\circ B\subseteq X\subseteq X\bullet B\subseteq X\oplus B$</td></tr>
+<tr><td>Arbres</td><td>partitions, raffinement, hiérarchie, coupe ; component tree (max/min), tree of shapes ; filtrage = sélection de nœuds (anti-extensif)</td></tr>
+</table></div>
+<h4>Check-list (clique pour cocher)</h4>
+<ul class="chk">
+<li>Je sais passer d'une image à un vecteur et expliquer pourquoi une opération linéaire est une matrice.</li>
+<li>Je sais classer un opérateur (spectral / linéaire convolutif / linéaire non convolutif / non linéaire) et dire s'il est inversible.</li>
+<li>Je sais écrire et appliquer une convolution 1D/2D, sa matrice, les points d'attention.</li>
+<li>Je sais compter les composantes connexes en 4/8-adjacence et expliquer les adjacences duales.</li>
+<li>Je sais calculer dilatation, érosion, ouverture, fermeture à la main, binaire et niveaux de gris.</li>
+<li>Je sais construire un component tree 1D et appliquer un filtre d'aire.</li>
+</ul>
+<p class="footer">Les supports d'images fournis comportent des schémas non extractibles (modèles de couleurs, illustrations d'arbres) ; j'ai reconstruit les exemples numériques moi-même et les ai vérifiés. Les parties « formule dérivée » sont signalées comme telles.</p>
+</section>
+
+<section class="chap" id="qcm">
+<h2><span class="num">9</span>Teste-toi : QCM d'auto-évaluation</h2>
+<p class="lead">Réponds <b>sans regarder le cours</b>, puis lis la correction : chaque réponse est corrigée tout de suite, avec l'explication et un lien vers la section à revoir. Recommence autant de fois que tu veux (les choix sont mélangés) : ton <b>meilleur score</b> est mémorisé dans ton navigateur.</p>
+<div class="qcm" data-course="0703"></div>
+</section>
+</main>
+</div>
+
+<script>
+addEventListener('DOMContentLoaded', function () {
+  const { el } = Plot, $ = id => document.getElementById(id);
+  const gray = v => `hsl(220 8% ${Math.round(12 + v / 255 * 80)}%)`;
+  const txtc = v => v > 140 ? '#0e121b' : '#f3f5fa';
+
+  /* grille générique */
+  function grid(host, M, o = {}) {
+    const R = M.length, C = M[0].length, s = o.s || 34;
+    host.innerHTML = '';
+    const svg = el('svg', { viewBox: `0 0 ${C * s + 2} ${R * s + 2}`, width: Math.min(C * s + 2, o.maxw || 9999) }, host);
+    for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) {
+      const v = M[i][j], f = o.fill ? o.fill(v, i, j) : 'none';
+      const r = el('rect', { x: 1 + j * s, y: 1 + i * s, width: s, height: s, fill: f, class: 'cell', style: o.click ? 'cursor:pointer' : '' }, svg);
+      if (o.click) r.addEventListener('click', () => o.click(i, j));
+      const t = o.text ? o.text(v, i, j) : null;
+      if (t != null && t !== '') { const tx = el('text', { x: 1 + j * s + s / 2, y: 1 + i * s + s / 2 + 4, 'text-anchor': 'middle', style: `font-size:${o.fs || 12}px;pointer-events:none;fill:${o.tc ? o.tc(v, i, j) : 'var(--stext)'}` }, svg); tx.textContent = t; }
+    }
+    return svg;
+  }
+
+  /* --- pixels --- */
+  const G = [[12, 40, 90, 140, 200], [30, 70, 130, 190, 230], [60, 110, 170, 220, 250], [90, 150, 200, 240, 255]];
+  grid($('pix'), G, { s: 40, fill: v => gray(v), text: v => v, tc: v => txtc(v) });
+  const RGB = [[[255, 0, 0], [255, 140, 0], [255, 230, 0]], [[0, 160, 0], [0, 200, 200], [0, 80, 255]], [[140, 0, 200], [255, 0, 150], [255, 255, 255]]];
+  grid($('rgb'), RGB, { s: 64, fill: v => `rgb(${v[0]},${v[1]},${v[2]})`, text: v => `(${v.join(',')})`, fs: 9, tc: v => (v[0] + v[1] + v[2]) / 3 > 140 ? '#000' : '#fff' });
+
+  /* --- déroulement --- */
+  (function () {
+    const svg = el('svg', { viewBox: '0 0 700 175', width: 700 }, $('unroll'));
+    const vals = [[12, 40, 90, 140], [30, 70, 130, 190], [60, 110, 170, 220]];
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) {
+      const v = vals[i][j]; el('rect', { x: 20 + j * 44, y: 20 + i * 44, width: 44, height: 44, fill: gray(v), class: 'cell' }, svg);
+      const t = el('text', { x: 42 + j * 44, y: 47 + i * 44, 'text-anchor': 'middle', style: `font-size:12px;fill:${txtc(v)}` }, svg); t.textContent = `(${i},${j})`;
+    }
+    const flat = vals.flat();
+    flat.forEach((v, k) => {
+      const x = 215 + k * 40, y = 100;
+      el('rect', { x, y, width: 40, height: 40, fill: gray(v), class: 'cell' }, svg);
+      const t = el('text', { x: x + 20, y: y + 24, 'text-anchor': 'middle', style: `font-size:12px;fill:${txtc(v)}` }, svg); t.textContent = v;
+      const l = el('text', { x: x + 20, y: y + 58, 'text-anchor': 'middle', class: 'lt' }, svg); l.textContent = k;
+      const r = Math.floor(k / 4), c = k % 4;
+      el('line', { x1: 20 + c * 44 + 22, y1: 20 + r * 44 + 44, x2: x + 20, y2: y, class: 'thin', style: 'opacity:.55' }, svg);
+    });
+    const a = el('text', { x: 350, y: 85, 'text-anchor': 'middle', class: 'b' }, svg); a.textContent = 'indice = x₁·4 + x₂';
+    const b = el('text', { x: 215, y: 168, class: 'lt' }, svg); b.textContent = 'vecteur de ℝ¹² : ligne 0, puis ligne 1, puis ligne 2';
+  })();
+
+  /* --- Voronoi / hexagones --- */
+  (function () {
+    let svg = el('svg', { viewBox: '0 0 260 200', width: 260 }, $('vor1'));
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) {
+      el('rect', { x: 10 + j * 48, y: 8 + i * 46, width: 48, height: 46, class: 'f1' }, svg);
+      el('circle', { cx: 34 + j * 48, cy: 31 + i * 46, r: 3.5, class: 'fs1' }, svg);
+    }
+    svg = el('svg', { viewBox: '0 0 260 200', width: 260 }, $('vor2'));
+    const d = 44, r = d / Math.sqrt(3), pts = [];
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) {
+      const cx = 28 + j * d + (i % 2 ? d / 2 : 0), cy = 28 + i * 1.5 * r;
+      pts.push([cx, cy]);
+    }
+    pts.forEach(([cx, cy]) => {
+      const poly = [0, 1, 2, 3, 4, 5].map(k => { const a = Math.PI / 6 + k * Math.PI / 3; return `${cx + r * 1.0 * Math.cos(a)},${cy + r * Math.sin(a) * 1.0}`; }).join(' ');
+      el('polygon', { points: poly, class: 'f2', transform: `translate(0,0)` }, svg);
+    });
+    pts.forEach(([cx, cy]) => el('circle', { cx, cy, r: 3.2, class: 'fs2' }, svg));
+  })();
+
+  /* --- voisinages --- */
+  function nb(host, eight) {
+    const M = [[0, 0, 0], [0, 1, 0], [0, 0, 0]];
+    grid(host, M, { s: 46, fill: (v, i, j) => v ? 'var(--s2)' : ((i + j) % 2 === 1 || eight ? 'var(--sfill)' : 'none'), text: (v, i, j) => v ? 'x' : ((i + j) % 2 === 1 || eight) ? '•' : '' });
+  }
+  nb($('n4'), false); nb($('n8'), true);
+
+  /* --- composantes connexes --- */
+  function components(M, val, eight, pad) {
+    let A = M.map(r => r.slice());
+    if (pad) { const C = A[0].length; A = [Array(C + 2).fill(0), ...A.map(r => [0, ...r, 0]), Array(C + 2).fill(0)]; }
+    const R = A.length, C = A[0].length, lab = A.map(r => r.map(() => -1)); let n = 0;
+    const dirs = eight ? [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] : [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) if (A[i][j] === val && lab[i][j] < 0) {
+      const st = [[i, j]]; lab[i][j] = n;
+      while (st.length) { const [a, b] = st.pop(); dirs.forEach(([da, db]) => { const x = a + da, y = b + db; if (x >= 0 && y >= 0 && x < R && y < C && A[x][y] === val && lab[x][y] < 0) { lab[x][y] = n; st.push([x, y]); } }); }
+      n++;
+    }
+    if (pad) return { n, lab: lab.slice(1, R - 1).map(r => r.slice(1, C - 1)) };
+    return { n, lab };
+  }
+
+  /* --- widget adjacences --- */
+  (function () {
+    const N = 9; let M = Array.from({ length: N }, () => Array(N).fill(0)); let ao = 8, ab = 4;
+    const ring = () => { M = M.map((r, i) => r.map((_, j) => Math.abs(i - 4) + Math.abs(j - 4) === 3 ? 1 : 0)); };
+    ring();
+    const pal = ['#2f6fed', '#e8590c', '#0c8f62', '#7a3fe0', '#c9a100', '#d6336c', '#1098ad', '#5c940d', '#e03131', '#868e96', '#364fc7', '#e67700', '#087f5b'];
+    function draw() {
+      const ob = components(M, 1, ao === 8, false), bg = components(M, 0, ab === 8, true);
+      grid($('adj'), M, { s: 34, click: (i, j) => { M[i][j] ^= 1; draw(); },
+        fill: (v, i, j) => v ? pal[ob.lab[i][j] % pal.length] : pal[bg.lab[i][j] % pal.length] + '33' });
+      let h = '<tr><th>(objet, fond)</th><th>composantes objet</th><th>composantes fond</th><th>Jordan ?</th></tr>';
+      [[4, 4], [4, 8], [8, 4], [8, 8]].forEach(([a, b]) => {
+        const o = components(M, 1, a === 8, false).n, f = components(M, 0, b === 8, true).n;
+        const ok = o === 1 && f === 2;
+        h += `<tr><td>(${a}, ${b})</td><td>${o}</td><td>${f}</td><td class="${ok ? 'good' : 'bad'}">${ok ? '✔ 1 courbe, 2 régions' : '—'}</td></tr>`;
+      });
+      $('adjt').innerHTML = h;
+    }
+    $('adjp').onclick = () => { ring(); draw(); };
+    $('adjc').onclick = () => { M = M.map(r => r.map(() => 0)); draw(); };
+    [['adjo4', 'o', 4], ['adjo8', 'o', 8], ['adjb4', 'b', 4], ['adjb8', 'b', 8]].forEach(([id, w, v]) => $(id).onclick = () => {
+      if (w === 'o') { ao = v; $('adjo4').classList.toggle('on', v === 4); $('adjo8').classList.toggle('on', v === 8); }
+      else { ab = v; $('adjb4').classList.toggle('on', v === 4); $('adjb8').classList.toggle('on', v === 8); }
+      draw();
+    });
+    $('adjo4').classList.remove('on'); $('adjo8').classList.add('on');
+    draw();
+  })();
+
+  /* --- disque discret --- */
+  (function () {
+    function draw() {
+      const r = +$('diskr').value; $('diskro').textContent = r;
+      const n = 2 * r + 3, M = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => { const x = j - r - 1, y = i - r - 1; return x * x + y * y <= r * r ? 1 : 0; }));
+      const s = Math.max(4, Math.floor(300 / n));
+      grid($('disk'), M, { s, fill: v => v ? 'var(--s1)' : 'none' });
+      let area = 0, per = 0;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (M[i][j]) { area++; [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => { const x = i + a, y = j + b; if (x < 0 || y < 0 || x >= n || y >= n || !M[x][y]) per++; }); }
+      const f = x => x.toFixed(2).replace('.', ',');
+      $('diskinfo').innerHTML = `aire discrète = <b>${area}</b> · πρ² = ${f(Math.PI * r * r)} · rapport <b>${f(area / (Math.PI * r * r))}</b><br>périmètre (arêtes) = <b>${per}</b> · 2πρ = ${f(2 * Math.PI * r)} · rapport <b>${f(per / (2 * Math.PI * r))}</b><br>limite théorique du rapport : 4/π = 1,27`;
+    }
+    $('diskr').oninput = draw; draw();
+  })();
+
+  /* --- rotation direct / inverse --- */
+  (function () {
+    const n = 11, O = 17, c = (n - 1) / 2, o = (O - 1) / 2;
+    const src = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => Math.round(255 * (i + j) / (2 * (n - 1)))));
+    function draw() {
+      const th = +$('rota').value * Math.PI / 180; $('rotao').textContent = $('rota').value + '°';
+      const co = Math.cos(th), si = Math.sin(th);
+      const D = Array.from({ length: O }, () => Array(O).fill(null)), cnt = Array.from({ length: O }, () => Array(O).fill(0));
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        const x = j - c, y = i - c, X = Math.round(co * x - si * y + o), Y = Math.round(si * x + co * y + o);
+        D[Y][X] = src[i][j]; cnt[Y][X]++;
+      }
+      const I = Array.from({ length: O }, () => Array(O).fill(null)); let inside = 0, holes = 0, coll = 0;
+      for (let Y = 0; Y < O; Y++) for (let X = 0; X < O; X++) {
+        const x = X - o, y = Y - o, u = co * x + si * y + c, v = -si * x + co * y + c, j = Math.round(u), i = Math.round(v);
+        if (i >= 0 && j >= 0 && i < n && j < n) { I[Y][X] = src[i][j]; inside++; if (D[Y][X] == null) holes++; }
+        if (cnt[Y][X] > 1) coll++;
+      }
+      const s = 22, mk = (host, A, mark) => {
+        const svg = grid(host, A, { s, fill: v => v == null ? 'none' : gray(v) });
+        if (mark) for (let Y = 0; Y < O; Y++) for (let X = 0; X < O; X++) if (A[Y][X] == null && I[Y][X] != null) {
+          const t = el('text', { x: 1 + X * s + s / 2, y: 1 + Y * s + s / 2 + 5, 'text-anchor': 'middle', style: 'fill:var(--s2);font-size:15px;font-weight:700' }, svg); t.textContent = '×';
+        }
+      };
+      mk($('rotd'), D, true); mk($('roti'), I, false);
+      $('rotinfo').innerHTML = `modèle direct : <b>${holes}</b> trous (×) et <b>${coll}</b> cases avec conflit · modèle inverse : 0 trou (${inside} pixels remplis)`;
+    }
+    $('rota').oninput = draw; draw();
+  })();
+
+  /* --- morphologie binaire --- */
+  (function () {
+    const init = ['..............', '.#####....#...', '.#####........', '.##.##..###...', '.#####..###...', '.#####........', '.......#....#.', '..............'];
+    let X = init.map(r => r.split('').map(c => c === '#' ? 1 : 0)); const R = X.length, C = X[0].length;
+    const SES = { sq: [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 0], [0, 1], [1, -1], [1, 0], [1, 1]], cr: [[-1, 0], [0, -1], [0, 0], [0, 1], [1, 0]], h: [[0, -1], [0, 0], [0, 1]], v: [[-1, 0], [0, 0], [1, 0]],
+      sq5: (() => { const a = []; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) a.push([i, j]); return a; })() };
+    const at = (A, i, j) => (i >= 0 && j >= 0 && i < R && j < C) ? A[i][j] : 0;
+    const dil = (A, B) => A.map((r, i) => r.map((_, j) => B.some(([a, b]) => at(A, i - a, j - b)) ? 1 : 0));
+    const ero = (A, B) => A.map((r, i) => r.map((_, j) => B.every(([a, b]) => at(A, i + a, j + b)) ? 1 : 0));
+    const sub = (A, Bm) => A.map((r, i) => r.map((v, j) => v && !Bm[i][j] ? 1 : 0));
+    function compute(op, B) {
+      switch (op) {
+        case 'dil': return dil(X, B); case 'ero': return ero(X, B);
+        case 'open': return dil(ero(X, B), B); case 'close': return ero(dil(X, B), B);
+        case 'grad': return sub(dil(X, B), ero(X, B)); case 'gradi': return sub(X, ero(X, B)); case 'grade': return sub(dil(X, B), X);
+        case 'wth': return sub(X, dil(ero(X, B), B)); case 'bth': return sub(ero(dil(X, B), B), X);
+      }
+    }
+    function draw() {
+      const op = $('mor_op').value, B = SES[$('mor_se').value];
+      grid($('mor_in'), X, { s: 26, click: (i, j) => { X[i][j] ^= 1; draw(); }, fill: v => v ? 'var(--s1)' : 'none' });
+      const Y = compute(op, B);
+      const svg = grid($('mor_out'), Y, { s: 26, fill: (v, i, j) => v ? (X[i][j] ? 'var(--s1)' : 'var(--s2)') : 'none' });
+      for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) if (X[i][j] && !Y[i][j]) el('rect', { x: 1 + j * 26 + 3, y: 1 + i * 26 + 3, width: 20, height: 20, fill: 'none', stroke: 'var(--muted)', 'stroke-dasharray': '3 2', rx: 3 }, svg);
+      const nx = X.flat().reduce((a, b) => a + b, 0), ny = Y.flat().reduce((a, b) => a + b, 0);
+      $('mor_cap').textContent = `résultat : ${ny} pixels (X : ${nx})`;
+    }
+    $('mor_op').onchange = $('mor_se').onchange = draw;
+    $('mor_reset').onclick = () => { X = init.map(r => r.split('').map(c => c === '#' ? 1 : 0)); draw(); };
+    draw();
+  })();
+
+  /* --- morphologie 1D gris --- */
+  (function () {
+    const F = [2, 2, 3, 7, 3, 2, 2, 5, 5, 4, 1, 4, 6, 6, 6, 2, 2, 3], N = F.length;
+    const win = (A, i, w, f, init) => { let r = init; for (let k = -w; k <= w; k++) { const j = i + k; if (j >= 0 && j < N) r = f(r, A[j]); } return r; };
+    const dil = (A, w) => A.map((_, i) => win(A, i, w, Math.max, -1e9)), ero = (A, w) => A.map((_, i) => win(A, i, w, Math.min, 1e9));
+    function draw() {
+      const w = +$('g1w').value; $('g1wo').textContent = 2 * w + 1;
+      const op = $('g1o').value; const R = op === 'dil' ? dil(F, w) : op === 'ero' ? ero(F, w) : op === 'open' ? dil(ero(F, w), w) : ero(dil(F, w), w);
+      $('g1d').innerHTML = ''; const W = 640, H = 230, p = { l: 36, r: 16, t: 14, b: 26 }, bw = (W - p.l - p.r) / N, Y = v => H - p.b - v / 8 * (H - p.t - p.b);
+      const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: W }, $('g1d'));
+      for (let v = 0; v <= 8; v += 2) { el('line', { x1: p.l, x2: W - p.r, y1: Y(v), y2: Y(v), class: 'thin' }, svg); const t = el('text', { x: p.l - 6, y: Y(v) + 4, 'text-anchor': 'end', class: 'lt' }, svg); t.textContent = v; }
+      F.forEach((v, i) => { el('rect', { x: p.l + i * bw + 2, y: Y(v), width: bw - 4, height: Y(0) - Y(v), fill: 'var(--sgrid)', 'fill-opacity': .6 }, svg); const t = el('text', { x: p.l + i * bw + bw / 2, y: H - 8, 'text-anchor': 'middle', class: 'lt' }, svg); t.textContent = i; });
+      let d = ''; R.forEach((v, i) => { const x0 = p.l + i * bw + 2, x1 = p.l + (i + 1) * bw - 2; d += (i ? 'L' : 'M') + `${x0},${Y(v)}L${x1},${Y(v)}`; });
+      el('path', { d, class: 'a2', style: 'stroke-width:3' }, svg);
+    }
+    $('g1o').onchange = $('g1w').oninput = draw; draw();
+  })();
+
+  /* --- component tree 1D --- */
+  (function () {
+    const F = [2, 5, 3, 4, 1, 3, 6, 6, 2, 4], N = F.length, vmin = Math.min(...F), vmax = Math.max(...F);
+    const comps = v => { const r = []; let s = null; for (let i = 0; i <= N; i++) { const x = i < N ? F[i] : -1; if (x >= v && s === null) s = i; if (x < v && s !== null) { r.push([s, i - 1]); s = null; } } return r; };
+    const nodes = new Map();
+    for (let v = vmin; v <= vmax; v++) comps(v).forEach(([a, b]) => { const k = a + '-' + b; if (!nodes.has(k)) nodes.set(k, { a, b, eta: Math.min(...F.slice(a, b + 1)), area: b - a + 1, key: k }); });
+    const L = [...nodes.values()]; L.forEach(n => { const par = L.filter(m => m !== n && m.a <= n.a && m.b >= n.b).sort((x, y) => x.area - y.area)[0]; n.par = par || null; n.kids = []; });
+    L.forEach(n => n.par && n.par.kids.push(n)); const root = L.find(n => !n.par);
+    let leaf = 0; (function lay(n, d) { n.d = d; n.kids.sort((x, y) => x.a - y.a); if (!n.kids.length) n.x = leaf++; else { n.kids.forEach(k => lay(k, d + 1)); n.x = n.kids.reduce((s, k) => s + k.x, 0) / n.kids.length; } })(root, 0);
+    const maxd = Math.max(...L.map(n => n.d)); const col = ['#2f6fed', '#e8590c', '#0c8f62', '#7a3fe0', '#c9a100', '#d6336c', '#1098ad', '#5c940d', '#e03131'];
+    L.forEach((n, i) => n.col = col[i % col.length]);
+    function draw() {
+      const v = +$('ctv').value, lam = +$('ctl').value; $('ctvo').textContent = v; $('ctlo').textContent = lam;
+      const W = 640, H = 430, host = $('ctree'); host.innerHTML = ''; const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: W }, host);
+      const p = { l: 36, r: 16 }, bw = (W - p.l - p.r) / N, Y = x => 200 - x / vmax * 150;
+      for (let t = 0; t <= vmax; t += 1) { el('line', { x1: p.l, x2: W - p.r, y1: Y(t), y2: Y(t), class: 'thin' }, svg); const tt = el('text', { x: p.l - 6, y: Y(t) + 4, 'text-anchor': 'end', class: 'lt' }, svg); tt.textContent = t; }
+      el('line', { x1: p.l, x2: W - p.r, y1: Y(v - .5), y2: Y(v - .5), class: 'ln dash' }, svg);
+      const cs = comps(v);
+      F.forEach((f, i) => {
+        const c = cs.findIndex(([a, b]) => i >= a && i <= b);
+        const nd = c >= 0 ? L.find(n => n.a === cs[c][0] && n.b === cs[c][1]) : null;
+        el('rect', { x: p.l + i * bw + 3, y: Y(f), width: bw - 6, height: Y(0) - Y(f), fill: f >= v && nd ? nd.col : 'var(--sgrid)', 'fill-opacity': f >= v ? .55 : .35 }, svg);
+        const t = el('text', { x: p.l + i * bw + bw / 2, y: 218, 'text-anchor': 'middle', class: 'lt' }, svg); t.textContent = i;
+      });
+      /* image filtrée : ouverture d'aire */
+      const keep = L.filter(n => n.area >= lam); const Fh = F.map((_, i) => Math.max(...keep.filter(n => n.a <= i && n.b >= i).map(n => n.eta)));
+      let d = ''; Fh.forEach((f, i) => { const x0 = p.l + i * bw + 3, x1 = p.l + (i + 1) * bw - 3; d += (i ? 'L' : 'M') + `${x0},${Y(f)}L${x1},${Y(f)}`; }); el('path', { d, class: 'a2', style: 'stroke-width:3.2' }, svg);
+      /* arbre */
+      const tx = n => p.l + 44 + n.x * ((W - p.l - p.r - 88) / Math.max(1, leaf - 1)), ty = n => 258 + n.d * (150 / Math.max(1, maxd)) * .95;
+      L.forEach(n => { if (n.par) el('line', { x1: tx(n.par), y1: ty(n.par) + 14, x2: tx(n), y2: ty(n) - 14, class: 'ln', style: 'stroke-width:1.4;' + (n.area < lam ? 'opacity:.3;stroke-dasharray:4 3' : '') }, svg); });
+      L.forEach(n => {
+        const lo = n.par ? n.par.eta + 1 : vmin, act = v >= lo && v <= n.eta, rem = n.area < lam;
+        el('rect', { x: tx(n) - 40, y: ty(n) - 14, width: 80, height: 28, rx: 8, fill: n.col, 'fill-opacity': rem ? .08 : .25, stroke: act ? 'var(--stext)' : n.col, 'stroke-width': act ? 2.6 : 1.4, style: rem ? 'stroke-dasharray:4 3' : '' }, svg);
+        const t = el('text', { x: tx(n), y: ty(n) + 4, 'text-anchor': 'middle', style: `font-size:11.5px;${rem ? 'opacity:.45' : ''}` }, svg); t.textContent = `η=${n.eta}  [${n.a}${n.a === n.b ? '' : '–' + n.b}]`;
+      });
+      const lb = el('text', { x: p.l, y: 246, class: 'lt' }, svg); lb.textContent = 'nœud = (η, [support]) · contour épais = composante au seuil v · pointillés = supprimé';
+      const nb = n => n.area < lam ? 0 : 1;
+      $('ctr').innerHTML = `seuil v=<b>${v}</b> : <b>${cs.length}</b> composante(s) ${cs.map(([a, b]) => `[${a}${a === b ? '' : '–' + b}]`).join(' ')} · λ=<b>${lam}</b> : ${L.filter(n => n.area < lam).length} nœud(s) supprimé(s) sur ${L.length} · F̂ = (${Fh.join(', ')})`;
+    }
+    $('ctv').oninput = $('ctl').oninput = draw; draw();
+  })();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1032 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CHPS0701 — Programmation parallèle</title>
+<script>(function(){if(/[?&]print/.test(location.search))return;var q=/[?&]partie=(cours|td|annales)/.exec(location.search),p=q&&q[1];if(!p){try{p=localStorage.getItem("part:"+location.pathname.split("/").pop())}catch(e){}}document.documentElement.setAttribute("data-part",p==="td"||p==="annales"?p:"cours")})()</script>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<script defer src="assets/katex/katex.min.js"></script>
+<script defer src="assets/katex/contrib/auto-render.min.js"></script>
+<script defer src="assets/app.js"></script>
+<script defer src="assets/xf.js"></script>
+<script defer src="assets/data-0701.js"></script>
+<script defer src="assets/qcm.js"></script>
+<script defer src="assets/extras.js"></script>
+</head>
+<body class="c0701">
+
+<header class="hero"><div class="in">
+  <div class="crumb"><a href="index.html">Tous les cours</a><span class="chip">CHPS0701</span><span>Master 1 CHPS · P. Delisle &amp; Ch. Jaillet</span></div>
+  <h1>Algorithmique et<br>programmation parallèle</h1>
+  <p class="sub">Pourquoi, comment mesurer, comment concevoir, puis comment coder : performance (Amdahl), modèles, méthodologie tâche/canal, OpenMP et MPI.</p>
+  <div class="meta"><span>Performance &amp; lois</span><span>Modèles (Flynn, PRAM, BSP)</span><span>Tâche/canal</span><span>OpenMP</span><span>MPI</span><span>Hypercube</span><span>Annales</span></div>
+</div></header>
+
+<div class="layout">
+<nav class="toc" aria-label="Sommaire"></nav>
+<main>
+
+<!-- ======================================================= 0 -->
+<section class="chap">
+<h2><span class="num">0</span>Pourquoi paralléliser ?</h2>
+<p class="lead">Faire tourner <b>un même calcul sur plusieurs unités à la fois</b> pour réduire le temps de résolution. Ce n'est plus un luxe : c'est la seule voie quand le processeur seul n'avance plus.</p>
+
+<div class="grid2">
+<div class="box plain"><div class="lbl">Le mur du mono-processeur</div>
+<ul style="margin:0">
+<li>Loi de Moore (1965) : doublement du nombre de composants par unité de surface tous les 18 mois à 2 ans.</li>
+<li>Mais miniaturiser coûte de plus en plus cher ; augmenter la fréquence ⇒ augmentation de la <b>température</b> ⇒ refroidissement.</li>
+<li>Gains de plus en plus limités alors que les besoins (simulation, imagerie, climat, Big Data) explosent : « course sans fin ».</li>
+</ul></div>
+<div class="box plain"><div class="lbl">La solution… et son prix</div>
+<b>Dupliquer les unités de calcul.</b> Difficultés :
+<ul style="margin:0"><li>dégager la <b>concurrence</b> dans le code (quelles tâches sont indépendantes ?) ;</li>
+<li>gérer <b>communications</b> et accès mémoire ;</li>
+<li>le code n'est plus indépendant de la machine.</li></ul></div>
+</div>
+
+<figure class="fig">
+<svg viewBox="0 0 700 150" width="700" role="img" aria-label="Trois niveaux d'abstraction">
+ <rect x="10" y="20" width="210" height="110" rx="14" class="f1"/><text x="115" y="52" text-anchor="middle" class="b">① Architectures</text><text x="115" y="76" text-anchor="middle" class="lt">sur quelle machine ?</text><text x="115" y="96" text-anchor="middle" class="lt">multi-cœur, cluster, GPU…</text><text x="115" y="116" text-anchor="middle" class="lt">modèles : Flynn, Johnson</text>
+ <rect x="245" y="20" width="210" height="110" rx="14" class="f2"/><text x="350" y="52" text-anchor="middle" class="b">② Algorithmes</text><text x="350" y="76" text-anchor="middle" class="lt">comment découper le problème ?</text><text x="350" y="96" text-anchor="middle" class="lt">tâche/canal, graphe de dépendance</text><text x="350" y="116" text-anchor="middle" class="lt">analyse : speedup, Amdahl</text>
+ <rect x="480" y="20" width="210" height="110" rx="14" class="f3"/><text x="585" y="52" text-anchor="middle" class="b">③ Programmation</text><text x="585" y="76" text-anchor="middle" class="lt">comment l'écrire ?</text><text x="585" y="96" text-anchor="middle" class="lt">mémoire partagée : OpenMP</text><text x="585" y="116" text-anchor="middle" class="lt">messages : MPI</text>
+</svg><figcaption>Les trois niveaux d'abstraction du cours : on les retrouve dans toute la suite.</figcaption></figure>
+</section>
+
+<!-- ======================================================= 1 -->
+<section class="chap">
+<h2><span class="num">1</span>Les moyens : du processeur au cluster</h2>
+
+<h3>Au sein du processeur</h3>
+<ul>
+<li><b>ILP</b> (Instruction Level Parallelism) : une instruction = IF (chargement) + ID (décodage) + EXE + MEM + WB (écriture). Le <b>pipeline</b> exécute plusieurs instructions à des étapes différentes (processeurs <b>superscalaires</b>).</li>
+<li><b>Limites</b> : la finesse de gravure coûte cher ; plus de fréquence ⇒ plus de chaleur.</li>
+</ul>
+
+<h3>Machines parallèles</h3>
+<div class="tw"><table>
+<tr><th>Moyen</th><th>Principe</th><th>Mémoire</th></tr>
+<tr><td><b>Multi-processeur</b> (SMP)</td><td>1 carte, plusieurs processeurs identiques reliés à une mémoire par un <b>bus partagé</b></td><td>partagée</td></tr>
+<tr><td><b>Multi-cœur</b></td><td>plusieurs cœurs sur <b>une puce</b> (chacun a ses registres, UAL, cache L1) — IBM Power4 2004, AMD Barcelona 2007</td><td>partagée (caches)</td></tr>
+<tr><td><b>Supercomputer parallèle</b></td><td>processeurs efficaces mais raisonnables + <b>réseau d'interconnexion dédié</b></td><td>distribuée ou virtuellement partagée</td></tr>
+<tr><td><b>Système distribué</b></td><td>machines indépendantes (éventuellement hétérogènes) reliées par un réseau, vues comme un tout via un <b>intergiciel</b> (middleware) ; ex. BOINC, SETI@home</td><td>distribuée</td></tr>
+<tr><td><b>Cluster de calcul</b></td><td>grappe localisée de serveurs homogènes, <b>réseau haute performance</b>, gestionnaire de jobs, système de fichiers parallèle ; objectif = puissance. (Puis <i>grille</i>, <i>cloud</i>.)</td><td>distribuée</td></tr>
+</table></div>
+<div class="ex"><div class="lbl">Sur ta machine Linux</div>
+<code>nproc</code>, <code>lscpu</code>, <code>cat /proc/cpuinfo</code>, <code>cat /proc/meminfo</code>. Le cluster local <b>ROMEO</b> (Reims) : 255 TFlops (Rmax), Top500 n°151 et Green500 n°5 en 11/2013.</div>
+
+<div class="warn"><div class="lbl">Parallèle ≠ distribué ≠ cluster</div>
+Parallélisme : plusieurs unités pour <i>un même calcul</i>. Système distribué : ressources indépendantes qui apparaissent comme un ensemble cohérent (disponibilité, extensibilité, tolérance aux pannes). Cluster : cas particulier <b>local, isolé, orienté puissance</b>.</div>
+</section>
+
+<!-- ======================================================= 2 -->
+<section class="chap">
+<h2><span class="num">2</span>Mesurer la performance</h2>
+
+<h3>Performance d'une machine</h3>
+<div class="tw"><table>
+<tr><th>Mesure</th><th>Définition</th><th>Limite</th></tr>
+<tr><td>GHz</td><td>fréquence d'horloge</td><td>dépend aussi du bus, etc.</td></tr>
+<tr><td>IPC / MIPS</td><td>instructions par cycle / millions d'instructions par seconde</td><td>dépend du type d'instruction</td></tr>
+<tr><td><b>FLOPS</b></td><td>opérations flottantes par seconde (Mflops, Tflops, Pflops…) : efficacité des FPU</td><td>ignore l'accès mémoire</td></tr>
+<tr><td><b>$R_{peak}$</b></td><td>valeur <b>théorique</b> = somme des puissances théoriques des unités de calcul</td><td>jamais atteinte</td></tr>
+<tr><td><b>$R_{max}$</b></td><td>valeur <b>mesurée</b> sur le benchmark <b>LINPACK</b> (conditions idéales) — référence du <b>Top500</b></td><td>un seul type de calcul</td></tr>
+<tr><td>GFlops/W</td><td>efficacité énergétique — <b>Green500</b></td><td></td></tr>
+<tr><td>GTEPS</td><td>$10^9$ arêtes traversées/s (BFS sur grand graphe) — <b>Graph500</b></td><td></td></tr>
+</table></div>
+<div class="key"><div class="lbl">Deux ratios à savoir calculer</div>
+$$\text{efficacité de la machine}=\frac{R_{max}}{R_{peak}}\qquad\qquad \text{efficacité énergétique}=\frac{R_{max}}{\text{puissance électrique}}\ \ (\text{GFlops/W})$$</div>
+
+<div class="xf" data-x="top500"></div>
+<div class="tw"><table>
+<tr><th>Top500 juin 2019</th><th class="c">Rpeak (PFlops)</th><th class="c">Rmax (PFlops)</th><th class="c">Rmax/Rpeak</th><th class="c">Cœurs</th><th class="c">Conso.</th><th class="c">GFlops/W</th></tr>
+<tr><td>#1 ORNL (USA)</td><td class="c">200,8</td><td class="c">148,6</td><td class="c">74 %</td><td class="c">2 415 000</td><td class="c">10 MW</td><td class="c">14,9</td></tr>
+<tr><td>#10 LLNL (USA)</td><td class="c">125,7</td><td class="c">94,64</td><td class="c">75 %</td><td class="c">1 572 500</td><td class="c">7,4 MW</td><td class="c">12,8</td></tr>
+<tr><td>#100 Corée</td><td class="c">2,9</td><td class="c">2,4</td><td class="c">83 %</td><td class="c">69 600</td><td class="c">1,36 MW</td><td class="c">1,8</td></tr>
+<tr><td>#500 Chine</td><td class="c">3</td><td class="c">1,7</td><td class="c">57 %</td><td class="c">38 400</td><td class="c">—</td><td class="c">—</td></tr>
+<tr><td>ROMEO (Reims)</td><td class="c">1,75</td><td class="c">1,02</td><td class="c">58 %</td><td class="c">3 220</td><td class="c">127 kW</td><td class="c">8,0</td></tr>
+</table></div>
+<div class="tw"><table>
+<tr><th>Top500 juin 2024</th><th class="c">Rpeak (PFlops)</th><th class="c">Rmax (PFlops)</th><th class="c">Rmax/Rpeak</th><th class="c">Cœurs</th><th class="c">Conso.</th><th class="c">GFlops/W</th></tr>
+<tr><td>#1 ORNL (2021)</td><td class="c">1 715</td><td class="c">1 206</td><td class="c">70 %</td><td class="c">8 700 000</td><td class="c">22,8 MW</td><td class="c">52,9</td></tr>
+<tr><td>#10 NVIDIA (2023)</td><td class="c">188,7</td><td class="c">121,4</td><td class="c">64 %</td><td class="c">486 000</td><td class="c">—</td><td class="c">—</td></tr>
+<tr><td>#100 NVIDIA DGX (2020)</td><td class="c">11,21</td><td class="c">9,44</td><td class="c">84 %</td><td class="c">127 500</td><td class="c">—</td><td class="c">—</td></tr>
+<tr><td>#500 Hambourg (2022)</td><td class="c">3,21</td><td class="c">2,13</td><td class="c">66 %</td><td class="c">41 832</td><td class="c">395 kW</td><td class="c">5,4</td></tr>
+</table></div>
+<p>Lecture : en 5 ans le n°1 a été multiplié par $\approx8$ en $R_{max}$ (149 → 1206 PFlops), la consommation n'a été multipliée que par 2,3 (10 → 22,8 MW) : l'efficacité énergétique a été multipliée par 3,5 (14,9 → 52,9). Les rapports $R_{max}/R_{peak}$ restent entre ~55 et ~85 % : on n'atteint jamais le théorique. <span class="pill">Recalculé et vérifié</span></p>
+
+<h3>Mémoire, localité, scalabilité</h3>
+<ul>
+<li><b>Goulot d'étranglement</b> : alimenter les unités de calcul en données. Une bonne architecture exploite la <b>localité temporelle</b> (réutiliser une donnée récente) et <b>spatiale</b> (données voisines en mémoire) via une <b>hiérarchie mémoire</b> (registres → caches L1/L2 → RAM).</li>
+<li><b>Scalabilité</b> d'une machine : capacité à conserver ses performances quand le nombre de processeurs augmente. Les architectures <b>UMA</b> (bus partagé) ne sont pas scalables ; la mémoire physiquement distribuée l'est.</li>
+</ul>
+
+<h3>Performance d'un algorithme parallèle</h3>
+<div class="def"><div class="lbl">Accélération (speedup) et efficacité</div>
+$$\mathrm{Acc}(n)=\frac{T_{seq}}{T_{par}(n)}\qquad\mathrm{Eff}(n)=\frac{\mathrm{Acc}(n)}{n}$$
+$T_{seq}$ = temps du <b>meilleur algorithme séquentiel</b> (pas forcément $T_{par}(1)$) ; $T_{par}$ = du début du premier au fin du dernier. <b>Cas optimal :</b> accélération linéaire $\mathrm{Acc}(n)=n$, $\mathrm{Eff}=100\,\%$. En pratique : <b>surcoût</b> (overhead) dû aux synchronisations et communications, et à une partie séquentielle incompressible.</div>
+<div class="xf" data-x="speedup"></div>
+<div class="ex"><div class="lbl">Exemple du cours</div>
+Séquentiel : 160 s ; 10 unités de calcul. Idéal : $160/10=16$ s. Mesuré <b>25 s</b> : $\mathrm{Acc}=6{,}4$, $\mathrm{Eff}=64\,\%$. Mesuré <b>40 s</b> : $\mathrm{Acc}=4$, $\mathrm{Eff}=40\,\%$.</div>
+
+<div class="warn"><div class="lbl">Accélération superlinéaire ($\mathrm{Acc}>n$)</div>
+Possible quand le parallélisme change la résolution elle-même : (1) recherche d'<i>une</i> solution — l'espace est partagé et un processeur peut tomber très tôt sur une solution (<b>indéterminisme</b>) ; (2) optimisation avec échanges d'informations : chacun profite des améliorations des autres. (On cite aussi l'effet de caches plus nombreux.)</div>
+
+<h3>Passage à l'échelle : deux façons de le regarder</h3>
+<div class="grid2">
+<div class="box plain"><div class="lbl">Scalabilité <b>forte</b> (strong scaling)</div>Taille du problème <b>fixe</b>, on augmente le nombre d'unités. Limitée par la <b>loi d'Amdahl</b>.</div>
+<div class="box plain"><div class="lbl">Scalabilité <b>faible</b> (weak scaling)</div>La taille du problème <b>croît avec</b> le nombre d'unités (travail par unité constant). C'est le point de vue de la <b>loi de Gustafson</b>.</div>
+</div>
+
+<h3>Loi d'Amdahl (1967)</h3>
+<div class="thm"><div class="lbl">Théorème</div>
+Si une fraction $s$ du temps séquentiel est <b>incompressible</b> (et $p=1-s$ parallélisable), alors
+$$\boxed{\ \mathrm{Acc}(n)\ \le\ \frac{1}{\,s+\dfrac{1-s}{n}\,}\ \le\ \min\Big(n,\ \frac1s\Big)\ }$$
+<i>Preuve.</i> $T_A=T_s+T_p$ (séquentiel) avec $T_s=s\,T_A$, $T_p=(1-s)T_A$. En parallèle, $T_B(n)=T_s+\dfrac{T_p}{n}+\delta\ \ge\ T_s+\dfrac{T_p}n$ ($\delta$ = surcoût $\ge0$). Donc $\mathrm{Acc}(n)=\dfrac{T_A}{T_B(n)}\le\dfrac{T_A}{sT_A+(1-s)T_A/n}=\dfrac1{s+(1-s)/n}$. $\square$</div>
+
+<div class="xf" data-x="amdahl"></div>
+<figure class="fig"><div id="amd"></div>
+<div class="ctl"><label>part séquentielle $s$ = <input id="amds" type="range" min="0" max="50" step="1" value="10"> <output id="amdo">10 %</output></label>
+<label>$n$ = <input id="amdn" type="range" min="1" max="1024" step="1" value="64"> <output id="amdno">64</output></label></div>
+<div id="amdr" style="text-align:center;font-size:15px"></div>
+<figcaption>Accélération maximale en fonction du nombre de processeurs. Même avec 1 000 processeurs, 10 % de séquentiel plafonnent à ×10 : <b>la partie séquentielle gouverne</b>.</figcaption></figure>
+
+<div class="ex"><div class="lbl">Exemples chiffrés</div>
+<ul style="margin:0">
+<li>$s=5\,\%$ : $\mathrm{Acc}(100)=\dfrac1{0{,}05+0{,}0095}=16{,}8$ ; plafond $1/s=20$.</li>
+<li>20 s séquentielles incompressibles sur 160 s : $s=0{,}125$ ⇒ plafond ×8 ; avec 10 unités $T_{par}\ge20+140/10=34$ s, donc ×4,7 au mieux (le « 16 s » idéal est impossible).</li>
+<li>Quel $s$ pour viser $\mathrm{Acc}(100)=50$ ? $s+\frac{1-s}{100}=\frac1{50}\Rightarrow99s=1\Rightarrow s\approx1\,\%$.</li>
+</ul></div>
+<div class="xf" data-x="gustafson"></div>
+<div class="key"><div class="lbl">Gustafson (idée)</div>
+En <b>weak scaling</b>, on agrandit le problème avec les ressources : si $s'$ est la fraction séquentielle du temps <i>parallèle</i>, l'accélération « mise à l'échelle » vaut $\mathrm{Acc}(n)=n-s'(n-1)$, quasi-linéaire. Amdahl est pessimiste pour un problème fixe, Gustafson plus optimiste quand on exploite la puissance pour traiter de plus gros problèmes.</div>
+</section>
+
+<!-- ======================================================= 3 -->
+<section class="chap">
+<h2><span class="num">3</span>Les trois niveaux de modélisation</h2>
+<p>En séquentiel, un seul modèle d'exécution (architecture de Von Neumann : mémoire unique pour instructions et données) permet d'écrire des programmes indépendants de la machine. <b>En parallèle, cette distinction est impossible</b> : il faut distinguer trois modèles.</p>
+
+<h3>① Modèles d'exécution : taxonomie de Flynn (1966)</h3>
+<div class="tw"><table>
+<tr><th></th><th>1 flot de données</th><th>plusieurs flots de données</th></tr>
+<tr><th>1 flot d'instructions</th><td><b>SISD</b> — mono-processeur séquentiel (inclut le pipeline / superscalaire)</td><td><b>SIMD</b> — même instruction sur des données différentes : machines vectorielles, cœurs de <b>GPU</b>. Les unités partagent horloge et registre d'instructions</td></tr>
+<tr><th>plusieurs flots d'instructions</th><td><b>MISD</b> — rare</td><td><b>MIMD</b> — flots indépendants sur données propres : le modèle le plus large. Communication/synchronisation à gérer <b>explicitement</b>, équilibrage de charge</td></tr>
+</table></div>
+<div class="key"><div class="lbl">SPMD</div>
+<b>S</b>ingle <b>P</b>rogram, <b>M</b>ultiple <b>D</b>ata : cas où les flots MIMD sont les parties d'<b>un même programme</b> (équivalent à MIMD). En pratique : <b>MPI</b> = 1 programme → plusieurs <i>processus</i> ; <b>OpenMP</b> = 1 programme → 1 processus, plusieurs <i>threads</i>.</div>
+
+<h3>② Modèles d'architecture (MIMD) : taxonomie de Johnson (1988)</h3>
+<figure class="fig">
+<svg viewBox="0 0 740 235" width="740" role="img" aria-label="Mémoire partagée vs distribuée">
+ <g transform="translate(10,5)">
+  <text x="160" y="16" text-anchor="middle" class="b">Mémoire partagée (UMA / SMP)</text>
+  <g><rect x="20" y="30" width="55" height="40" rx="8" class="f1"/><text x="47" y="55" text-anchor="middle">P1</text><rect x="95" y="30" width="55" height="40" rx="8" class="f1"/><text x="122" y="55" text-anchor="middle">P2</text><rect x="170" y="30" width="55" height="40" rx="8" class="f1"/><text x="197" y="55" text-anchor="middle">P3</text><rect x="245" y="30" width="55" height="40" rx="8" class="f1"/><text x="272" y="55" text-anchor="middle">P4</text></g>
+  <g class="thin" style="stroke:var(--stext)"><line x1="47" y1="70" x2="47" y2="100"/><line x1="122" y1="70" x2="122" y2="100"/><line x1="197" y1="70" x2="197" y2="100"/><line x1="272" y1="70" x2="272" y2="100"/></g>
+  <rect x="10" y="100" width="300" height="14" rx="6" class="f5"/><text x="160" y="111" text-anchor="middle" class="lt">bus / réseau partagé</text>
+  <line x1="160" y1="114" x2="160" y2="140" class="ln"/><rect x="60" y="140" width="200" height="46" rx="10" class="f3"/><text x="160" y="168" text-anchor="middle" class="b">mémoire commune</text>
+  <text x="160" y="212" text-anchor="middle" class="lt">communication = lecture/écriture en mémoire</text>
+  <text x="160" y="228" text-anchor="middle" class="lt">pb : cohérence de cache, synchronisation</text>
+ </g>
+ <g transform="translate(390,5)">
+  <text x="170" y="16" text-anchor="middle" class="b">Mémoire distribuée (NoRMA / cluster)</text>
+  <g>
+   <rect x="10" y="30" width="60" height="30" rx="8" class="f1"/><text x="40" y="50" text-anchor="middle">P1</text><rect x="10" y="64" width="60" height="30" rx="8" class="f3"/><text x="40" y="84" text-anchor="middle">M1</text>
+   <rect x="100" y="30" width="60" height="30" rx="8" class="f1"/><text x="130" y="50" text-anchor="middle">P2</text><rect x="100" y="64" width="60" height="30" rx="8" class="f3"/><text x="130" y="84" text-anchor="middle">M2</text>
+   <rect x="190" y="30" width="60" height="30" rx="8" class="f1"/><text x="220" y="50" text-anchor="middle">P3</text><rect x="190" y="64" width="60" height="30" rx="8" class="f3"/><text x="220" y="84" text-anchor="middle">M3</text>
+   <rect x="280" y="30" width="60" height="30" rx="8" class="f1"/><text x="310" y="50" text-anchor="middle">P4</text><rect x="280" y="64" width="60" height="30" rx="8" class="f3"/><text x="310" y="84" text-anchor="middle">M4</text>
+  </g>
+  <g class="thin" style="stroke:var(--stext)"><line x1="40" y1="94" x2="40" y2="116"/><line x1="130" y1="94" x2="130" y2="116"/><line x1="220" y1="94" x2="220" y2="116"/><line x1="310" y1="94" x2="310" y2="116"/></g>
+  <rect x="0" y="116" width="350" height="14" rx="6" class="f5"/><text x="175" y="127" text-anchor="middle" class="lt">réseau d'interconnexion</text>
+  <text x="175" y="160" text-anchor="middle" class="lt">chaque processeur n'accède qu'à sa mémoire locale</text>
+  <text x="175" y="180" text-anchor="middle" class="lt">communication = <b>messages</b> (envoi / réception)</text>
+  <text x="175" y="204" text-anchor="middle" class="lt">pb : distribuer données et tâches « à la main »</text>
+ </g>
+</svg><figcaption>Gauche : multiprocesseur, un seul espace mémoire. Droite : multi-ordinateur, mémoires disjointes.</figcaption></figure>
+<div class="tw"><table>
+<tr><th>Modèle</th><th>Idée</th></tr>
+<tr><td><b>UMA / SMP</b></td><td>mémoire <b>physiquement</b> partagée, temps d'accès <b>uniforme</b> ; peu scalable (le bus sature)</td></tr>
+<tr><td><b>NUMA</b> (CC-NUMA = avec cohérence de cache)</td><td>mémoire <b>logiquement</b> partagée mais physiquement répartie ; accès local rapide, distant plus lent</td></tr>
+<tr><td><b>NoRMA</b> (No Remote Memory Access)</td><td>mémoires distribuées, pas d'accès distant direct : <b>passage de messages</b> (clusters, MPP)</td></tr>
+<tr><td><b>MVP</b> (mémoire virtuellement partagée)</td><td>espace d'adressage unique en pages ; chaque processeur possède ses pages, va chercher les autres par communication (matériel CC-NUMA ou logiciel DSM). Pratique mais risque de saturer le réseau si accès aléatoires</td></tr>
+</table></div>
+
+<h3>③ Modèles de programmation</h3>
+<div class="tw"><table>
+<tr><th>Modèle</th><th>Mémoire</th><th>Communication / synchro</th></tr>
+<tr><td>RAM (séquentiel)</td><td>accès direct à tout mot</td><td>—</td></tr>
+<tr><td><b>PRAM</b></td><td>partagée</td><td>via la mémoire ; exécution <b>synchrone</b></td></tr>
+<tr><td><b>DRAM</b></td><td>distribuée</td><td>échange de messages ; dépend de la topologie du réseau et du routage</td></tr>
+<tr><td>H-PRAM</td><td>intermédiaire PRAM–DRAM (grappes de multiprocesseurs)</td><td>ensembles PRAM + mémoire distribuée</td></tr>
+<tr><td><b>BSP</b></td><td>—</td><td>super-étapes : calculs locaux, puis communications, puis <b>synchronisation globale</b></td></tr>
+</table></div>
+
+<h4>PRAM : politiques d'accès concurrent</h4>
+<div class="tw"><table>
+<tr><th>Sigle</th><th>Lecture</th><th>Écriture</th></tr>
+<tr><td>EREW</td><td>exclusive</td><td>exclusive</td></tr>
+<tr><td>CREW</td><td>concurrente</td><td>exclusive</td></tr>
+<tr><td>CRCW</td><td>concurrente</td><td>concurrente — résolue par : <b>valeurs identiques</b> (sinon rien), <b>élection aléatoire</b>, <b>élection par priorité</b>, ou combinaison (ex. SUM)</td></tr>
+</table></div>
+<div class="ex"><div class="lbl">Exemple PRAM : minimum de $T[1..n]$ en temps constant</div>
+Avec $n^2$ processeurs : (1) $KO[i]\leftarrow0$ pour tout $i$ ($n$ processeurs) ; (2) pour tout couple $(i,j)$, <b>en parallèle</b> : si $T[i]\lt T[j]$ alors $KO[j]\leftarrow1$ (on invalide les valeurs <i>dominées</i>) ; (3) pour tout $i$ : si $KO[i]=0$ alors $min\leftarrow T[i]$. Seul(s) le(s) minimum(s) n'est/ne sont jamais invalidé(s). Les écritures concurrentes de la même valeur $1$ ou de la même valeur $\min$ sont admises en CRCW. S'il y a des <b>ex æquo</b>, on ajoute une étape : si $KO[i]=KO[j]=0$ et $i\lt j$ alors $KO[j]\leftarrow1$, pour qu'il n'en reste qu'un. Coût : temps $O(1)$ mais $n^2$ processeurs.</div>
+
+<h4>Complexité d'un algorithme parallèle</h4>
+<p>Trois mesures possibles (selon le modèle) : <b>temps</b>, <b>communications</b>, <b>espace mémoire</b>. La complexité en communications est sans objet en PRAM (accès en temps constant à toute donnée) mais <b>déterminante en DRAM</b> : parfois il vaut mieux <i>dupliquer un calcul</i> plutôt qu'attendre un message.</p>
+
+<h3>Granularité et théorème de Brent</h3>
+<div class="def"><div class="lbl">Granularité</div>
+Pour $N$ opérations et $p$ processeurs, la granularité est $N/p$. <b>Grain fin</b> (proche de l'instruction, milliers de processeurs, <b>SIMD</b>, parallélisme massif) vs <b>gros grain</b> (proche du programme, dizaines/centaines de processeurs, <b>MIMD</b>).</div>
+<div class="thm"><div class="lbl">Théorème de Brent (PRAM)</div>
+Un algorithme parallèle de $N$ opérations et de temps parallèle $T_{par}$ (avec autant de processeurs que voulu) peut être simulé sur $p$ processeurs en un temps de l'ordre de
+$$T_p\ \lesssim\ \frac Np+T_{par}.$$
+<b>Conséquence de conception :</b> (1) concevoir l'algorithme pour des processeurs <i>virtuels</i> en nombre suffisant, en faisant abstraction de la machine ; (2) puis adapter : <i>avant</i> (préparer le bon nombre de tâches en regroupant des lots de données) ou <i>après</i> (prévoir $t$ tâches réparties sur les $p$ processeurs réels, avec équilibrage).</div>
+<div class="xf" data-x="brent"></div>
+<div class="ex"><div class="lbl">Exemple</div>$N=1024$ opérations, $T_{par}=10$, $p=16$ : $T_p\lesssim1024/16+10=74$ étapes (contre 1024 en séquentiel).</div>
+</section>
+
+<!-- ======================================================= 4 -->
+<section class="chap">
+<h2><span class="num">4</span>Concevoir un algorithme parallèle</h2>
+
+<h3>Graphe de dépendance et types de parallélisme</h3>
+<p>Sommet = tâche ; arc = dépendance (la tâche d'arrivée a besoin du résultat de celle de départ). Il montre visuellement le parallélisme disponible.</p>
+<div class="grid2">
+<div class="box plain"><div class="lbl">Parallélisme de <b>données</b></div>Mêmes opérations sur des éléments différents d'un jeu de données : <code>pour i: a[i] = b[i] + c[i]</code> (itérations indépendantes).</div>
+<div class="box plain"><div class="lbl">Parallélisme de <b>tâches</b></div>Tâches indépendantes qui appliquent des opérations <b>différentes</b> (ex. calculer en même temps une moyenne et une somme de carrés).</div>
+</div>
+<figure class="fig">
+<svg viewBox="0 0 660 215" width="660" role="img" aria-label="Graphe de dépendance">
+ <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--stext)"/></marker></defs>
+ <g>
+  <rect x="20" y="20" width="110" height="38" rx="10" class="f1"/><text x="75" y="44" text-anchor="middle" class="m mono">A : a = 2</text>
+  <rect x="20" y="90" width="110" height="38" rx="10" class="f1"/><text x="75" y="114" text-anchor="middle" class="mono">B : b = 3</text>
+  <rect x="20" y="160" width="110" height="38" rx="10" class="f1"/><text x="75" y="184" text-anchor="middle" class="mono">C : c = 3</text>
+  <rect x="250" y="40" width="190" height="38" rx="10" class="f2"/><text x="345" y="64" text-anchor="middle" class="mono">D : m = (a+c)/2</text>
+  <rect x="250" y="130" width="190" height="38" rx="10" class="f2"/><text x="345" y="154" text-anchor="middle" class="mono">E : s = (a²+b²)/2</text>
+  <rect x="500" y="85" width="140" height="38" rx="10" class="f3"/><text x="570" y="109" text-anchor="middle" class="mono">F : v = s − m²</text>
+  <path d="M130,39 L248,55" class="ln" marker-end="url(#ar)"/><path d="M130,179 L248,70" class="ln" marker-end="url(#ar)"/>
+  <path d="M130,39 L248,138" class="ln" marker-end="url(#ar)"/><path d="M130,109 L248,148" class="ln" marker-end="url(#ar)"/>
+  <path d="M440,66 L498,100" class="ln" marker-end="url(#ar)"/><path d="M440,148 L498,112" class="ln" marker-end="url(#ar)"/>
+  <text x="75" y="12" text-anchor="middle" class="lt">niveau 1</text><text x="345" y="30" text-anchor="middle" class="lt">niveau 2</text><text x="570" y="78" text-anchor="middle" class="lt">niveau 3</text>
+ </g>
+</svg>
+<figcaption>Exemple du cours : A, B, C sont indépendantes (largeur 3) ; D et E en parallèle ; F attend D et E. Chemin critique = 3 étapes : avec 1 unité par tâche, 6 étapes en séquentiel → 3 en parallèle, accélération 2.</figcaption></figure>
+
+<h3>Le modèle tâche/canal (Foster, 1995)</h3>
+<div class="def"><div class="lbl">Modèle</div>
+Exécution parallèle = <b>ensemble de tâches</b> qui interagissent par des messages envoyés à travers des <b>canaux</b>.
+<ul style="margin:0"><li><b>Tâche</b> = programme + mémoire locale + ports d'entrée/sortie.</li>
+<li><b>Canal</b> = file reliant le port de sortie d'une tâche au port d'entrée d'une autre.</li>
+<li><b>Réception bloquante</b>, <b>envoi non bloquant</b>.</li></ul></div>
+
+<h3>Méthodologie en 4 étapes : P · C · A · A</h3>
+<figure class="fig">
+<svg viewBox="0 0 740 130" width="740" role="img" aria-label="PCAM">
+ <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--stext)"/></marker></defs>
+ <rect x="5" y="15" width="165" height="100" rx="12" class="f1"/><text x="87" y="40" text-anchor="middle" class="b">1 Partitionnement</text><text x="87" y="62" text-anchor="middle" class="lt">découper données</text><text x="87" y="78" text-anchor="middle" class="lt">et opérations en</text><text x="87" y="94" text-anchor="middle" class="lt">un max de petites tâches</text>
+ <rect x="195" y="15" width="165" height="100" rx="12" class="f2"/><text x="277" y="40" text-anchor="middle" class="b">2 Communication</text><text x="277" y="62" text-anchor="middle" class="lt">canaux entre tâches</text><text x="277" y="78" text-anchor="middle" class="lt">(locale / globale)</text><text x="277" y="94" text-anchor="middle" class="lt">à minimiser</text>
+ <rect x="385" y="15" width="165" height="100" rx="12" class="f3"/><text x="467" y="40" text-anchor="middle" class="b">3 Agglomération</text><text x="467" y="62" text-anchor="middle" class="lt">regrouper en tâches</text><text x="467" y="78" text-anchor="middle" class="lt">plus grosses</text><text x="467" y="94" text-anchor="middle" class="lt">(localité, coût)</text>
+ <rect x="575" y="15" width="160" height="100" rx="12" class="f4"/><text x="655" y="40" text-anchor="middle" class="b">4 Assignation</text><text x="655" y="62" text-anchor="middle" class="lt">(mapping) tâches →</text><text x="655" y="78" text-anchor="middle" class="lt">processeurs : équilibre</text><text x="655" y="94" text-anchor="middle" class="lt">vs communications</text>
+ <path d="M172,65 L193,65" class="ln" marker-end="url(#ar3)"/><path d="M362,65 L383,65" class="ln" marker-end="url(#ar3)"/><path d="M552,65 L573,65" class="ln" marker-end="url(#ar3)"/>
+</svg><figcaption>Les deux premières étapes sont indépendantes de la machine ; les deux dernières en tiennent compte (« à partir d'ici une architecture cible est identifiée »).</figcaption></figure>
+
+<div class="grid2">
+<div class="box plain"><div class="lbl">1 · Partitionnement</div>
+<b>Décomposition de domaine</b> (on divise les données, puis on associe les instructions) ou <b>fonctionnelle</b> (on divise les instructions). But : un maximum de tâches primitives. <b>Critères :</b>
+<ul style="margin:0"><li>beaucoup plus de tâches que de processeurs ;</li><li>redondance de calculs/données minimale ;</li><li>tâches de taille semblable ;</li><li>le nombre de tâches croît avec la taille du problème.</li></ul></div>
+<div class="box plain"><div class="lbl">2 · Communication</div>
+<b>Locale</b> (peu de voisins) ou <b>globale</b> (beaucoup). Source de coûts, à minimiser. <b>Critères :</b>
+<ul style="margin:0"><li>communications équilibrées entre tâches ;</li><li>chaque tâche parle à peu de voisines ;</li><li>communications <b>concurrentes</b> ;</li><li>calculs concurrents.</li></ul></div>
+<div class="box plain"><div class="lbl">3 · Agglomération</div>
+Regrouper des tâches communicantes ⇒ moins de communications, plus de localité. <b>Critères :</b>
+<ul style="margin:0"><li>augmentation de la localité ;</li><li>répliquer un calcul coûte moins que la communication évitée ;</li><li>données répliquées en quantité raisonnable ;</li><li>tâches agglomérées de coûts semblables ;</li><li>nb de tâches croît avec le problème ;</li><li>nb de tâches ≥ nb de processeurs, aussi petit que possible ;</li><li>coût de modification du code séquentiel raisonnable.</li></ul></div>
+<div class="box plain"><div class="lbl">4 · Assignation (mapping)</div>
+<b>Buts contradictoires :</b> maximiser l'utilisation des processeurs <i>vs</i> minimiser les communications ⇒ compromis. Allocation <b>statique</b> (nb de tâches connu, temps réguliers) ou <b>dynamique</b> (tâches irrégulières ; attention au goulot d'étranglement du répartiteur). Vérifier le ratio tâches/processeur.</div>
+</div>
+
+<h3>Étude de cas : réduction de $n$ nombres</h3>
+<p>Calculer $a_0+\dots+a_{n-1}$. Séquentiel : $n-1$ additions, $\Theta(n)$. Notations : <b>$\chi$</b> = temps d'une addition, <b>$\lambda$</b> = temps de communication d'une valeur d'une tâche à une autre.</p>
+<div class="tw"><table>
+<tr><th>Essai</th><th>Idée</th><th>Temps</th></tr>
+<tr><td>1</td><td>toutes les tâches envoient à la racine qui additionne</td><td>$(n-1)(\lambda+\chi)$ — <b>plus lent que le séquentiel</b> !</td></tr>
+<tr><td>2</td><td>2 « semi-racines » ($n/2$ éléments chacune)</td><td>$\frac n2(\lambda+\chi)$</td></tr>
+<tr><td>3</td><td>4 semi-racines</td><td>$(\frac n4+1)(\lambda+\chi)$</td></tr>
+<tr><td><b>binomial</b></td><td>schéma en arbre : à chaque étape on <b>divise par 2</b> le nombre de sommes partielles</td><td>$\lg n$ étapes de $(\lambda+\chi)$</td></tr>
+</table></div>
+
+<figure class="fig">
+<svg viewBox="0 0 640 235" width="640" role="img" aria-label="Réduction binomiale">
+ <defs><marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--s2)"/></marker></defs>
+ <g id="binom"></g>
+</svg><figcaption>Réduction binomiale de 8 valeurs en $\lg8=3$ étapes : à l'étape $k$, les processeurs « impairs » du niveau envoient leur somme partielle à leur voisin, qui l'ajoute.</figcaption></figure>
+
+<div class="thm"><div class="lbl">Algorithme final (agglomération + assignation, $p\lt n$)</div>
+Chaque processeur somme localement $n/p$ valeurs : $(n/p-1)\chi$. Puis réduction binomiale sur $p$ processeurs : $\lceil\lg p\rceil(\lambda+\chi)$.
+$$\boxed{\,T(n,p)=\Big(\frac np-1\Big)\chi+\lceil\lg p\rceil(\lambda+\chi)\,}$$
+<b>Compromis :</b> augmenter $p$ réduit le 1<sup>er</sup> terme mais augmente le 2<sup>e</sup>.</div>
+<div class="xf" data-x="reduction"></div>
+<figure class="fig"><div id="red"></div>
+<div class="ctl"><label>$n$ = <input id="redn" type="range" min="6" max="20" value="10"> <output id="redno">1024</output></label>
+<label>$\lambda/\chi$ = <input id="redl" type="range" min="1" max="100" value="10"> <output id="redlo">10</output></label></div>
+<div id="redr" style="text-align:center;font-size:15px"></div>
+<figcaption>Temps $T(p)$ (en unités de $\chi$) pour $n=2^k$ valeurs : il existe un $p$ optimal — au-delà, la communication coûte plus que le calcul économisé. Exemple : $n=1024$, $\lambda=10\chi$ : $T(8)=160$, $T(64)=81$, $T(128)=84$.</figcaption></figure>
+
+<div class="xf" data-x="cyclique"></div>
+<div class="ex"><div class="lbl">Étude de cas : satisfiabilité d'un circuit</div>
+Un circuit booléen à 16 entrées est-il satisfiable (existe-t-il une affectation donnant 1) ? $2^{16}=65\,536$ affectations à tester, <b>indépendantes</b>.
+<ul style="margin:0">
+<li><b>Partitionnement</b> (fonctionnel) : 1 tâche = 1 combinaison d'entrées ; <b>communication</b> : aucune (sauf le résultat) ; <b>agglomération</b> : un processus par processeur, $n/p$ tâches chacun ; <b>assignation</b> : le temps par tâche est <b>variable</b>, donc allocation <b>cyclique</b> : tâche $k\to$ processus $k\bmod p$.</li>
+<li>Code : <code>for (i = id; i &lt; 65536; i += p) verifier_circuit(id, i);</code> ; l'entier $z$ donne les 16 bits d'entrée (<code>EXTRAIRE_BIT(z,i)</code>). Pour <b>compter</b> les solutions : compteur local puis <code>MPI_Reduce</code> (MPI_SUM).</li></ul></div>
+</section>
+
+<!-- ======================================================= 5 -->
+<section class="chap">
+<h2><span class="num">5</span>Programmation en mémoire partagée : OpenMP</h2>
+
+<h3>Threads et modèle fork–join</h3>
+<p>Un <b>thread</b> (processus léger) = flux d'instructions + compteur ordinal + pile d'exécution. Un <b>processus</b> = un ou plusieurs threads + espace d'adressage + descripteurs de fichiers. Les threads d'un même processus voient une <b>mémoire partagée</b> (<code>shared</code>) et ont chacun leurs données <b>privées</b> (<code>private</code>). Ils communiquent par les données partagées et se synchronisent (sémaphores, barrières).</p>
+<figure class="fig">
+<svg viewBox="0 0 700 180" width="700" role="img" aria-label="Fork-join">
+ <defs><marker id="ar5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--s1)"/></marker></defs>
+ <line x1="20" y1="90" x2="150" y2="90" class="a1" style="stroke-width:4"/><text x="85" y="78" text-anchor="middle" class="lt">thread maître (séquentiel)</text>
+ <text x="170" y="26" text-anchor="middle" class="tx2 b">FORK</text>
+ <path d="M150,90 L205,35 L495,35 L550,90" class="a2" style="stroke-width:3"/><path d="M150,90 L205,65 L495,65 L550,90" class="a2"/><path d="M150,90 L205,115 L495,115 L550,90" class="a2"/><path d="M150,90 L205,145 L495,145 L550,90" class="a2" style="stroke-width:3"/>
+ <text x="350" y="30" text-anchor="middle" class="lt">thread 0</text><text x="350" y="60" text-anchor="middle" class="lt">thread 1</text><text x="350" y="110" text-anchor="middle" class="lt">thread 2</text><text x="350" y="140" text-anchor="middle" class="lt">thread 3</text>
+ <text x="350" y="172" text-anchor="middle" class="b">région parallèle  (#pragma omp parallel)</text>
+ <text x="545" y="26" text-anchor="middle" class="tx2 b">JOIN</text><text x="545" y="40" text-anchor="middle" class="lt">(barrière implicite)</text>
+ <line x1="550" y1="90" x2="680" y2="90" class="a1" style="stroke-width:4"/>
+</svg><figcaption>Fork–join : le thread maître « s'ouvre » en une équipe de threads à l'entrée d'une région parallèle, et « se referme » à la sortie.</figcaption></figure>
+
+<h3>Ce qu'est OpenMP</h3>
+<p>API (C, C++, Fortran), standard industriel et académique : codes <b>portables</b>, bonnes performances sur architectures <b>multi-cœurs</b>, éléments de langage simples, parallélisation <b>incrémentale</b> (on part du code séquentiel et on ajoute des directives). Trois types d'éléments : <b>directives</b> <code>#pragma omp …</code>, <b>routines</b> de bibliothèque (<code>#include &lt;omp.h&gt;</code>) et <b>variables d'environnement</b>.</p>
+
+<h3>Compiler, exécuter</h3>
+<pre><code>gcc -fopenmp toto.c -o toto           # (icc : -openmp ; sans -fopenmp les pragmas sont ignorés => séquentiel)
+export OMP_NUM_THREADS=8               # nb de threads (bash) ; inutile de recompiler
+./toto
+
+#ifdef _OPENMP                         // macro définie seulement si compilé avec OpenMP
+   ...
+#endif</code></pre>
+
+<h3>Région parallèle</h3>
+<pre><code>#pragma omp parallel [clauses]
+{
+    /* ce bloc est exécuté par TOUS les threads */
+}</code></pre>
+<div class="tw"><table>
+<tr><th>Clause</th><th>Effet</th></tr>
+<tr><td><code>shared(liste)</code></td><td>une seule version de la variable, partagée par tous</td></tr>
+<tr><td><code>private(liste)</code></td><td>chaque thread a <b>sa copie non initialisée</b></td></tr>
+<tr><td><code>firstprivate(liste)</code></td><td>copie privée <b>initialisée</b> avec la valeur d'avant la région</td></tr>
+<tr><td><code>lastprivate(liste)</code></td><td>la valeur de la dernière itération est recopiée à la sortie</td></tr>
+<tr><td><code>default(shared | none)</code></td><td><code>none</code> : on doit déclarer toutes les variables (évite les oublis)</td></tr>
+<tr><td><code>reduction(op : liste)</code></td><td>copie privée par thread, puis <b>combinaison</b> avec l'opérateur <code>+ * - &amp; ^ | &amp;&amp; ||</code></td></tr>
+<tr><td><code>if(expr)</code>, <code>num_threads(n)</code></td><td>parallélisme conditionnel ; nombre de threads</td></tr>
+</table></div>
+<p>Variables déclarées <b>dans</b> la région (ex. l'indice <code>int i</code> local) ou l'indice d'une boucle <code>for</code> parallèle sont privées automatiquement.</p>
+<pre><code>#include &lt;stdio.h&gt;
+#include &lt;omp.h&gt;
+int main(void) {
+    int numT, nbT;                              // mon numéro ; notre nombre
+    #pragma omp parallel shared(nbT) private(numT)
+    {
+        numT = omp_get_thread_num();
+        #pragma omp single                      // un seul thread exécute (barrière implicite après)
+        nbT = omp_get_num_threads();
+        printf("Hello, de %d / %d\n", numT, nbT);   // nbT est bien renseigné avant le printf
+    }
+    return 0;
+}</code></pre>
+
+<h3>Partager le travail</h3>
+<div class="tw"><table>
+<tr><th>Besoin</th><th>Outil</th></tr>
+<tr><td>des codes <b>différents</b> par thread</td><td><code>#pragma omp sections</code> + <code>#pragma omp section</code> ; ou <code>if (omp_get_thread_num()==k)</code></td></tr>
+<tr><td>un seul thread exécute un bout</td><td><code>single</code> (n'importe lequel, barrière à la fin) ; <code>master</code> (le thread 0, <b>pas</b> de barrière)</td></tr>
+<tr><td>répartir les <b>itérations</b> d'une boucle</td><td><code>#pragma omp for</code> (dans une région parallèle) ou combiné <code>#pragma omp parallel for</code></td></tr>
+<tr><td>plusieurs niveaux de boucles</td><td><code>collapse(2)</code></td></tr>
+<tr><td>agréger un résultat</td><td><code>reduction(+:somme)</code></td></tr>
+<tr><td>enlever la barrière de fin</td><td><code>nowait</code></td></tr>
+</table></div>
+
+<h4>Équilibrage de charge : <code>schedule(type[,chunk])</code></h4>
+<figure class="fig"><div id="sch"></div>
+<div class="ctl"><label>planification : <select id="schs"><option value="static">static</option><option value="static,2">static,2</option><option value="dynamic,1">dynamic,1</option><option value="dynamic,4">dynamic,4</option><option value="guided">guided</option></select></label>
+<label>coût des itérations : <select id="schc"><option value="tri">croissant (irrégulier)</option><option value="const">constant (régulier)</option></select></label></div>
+<div id="schr" style="text-align:center;font-size:15px"></div>
+<figcaption>16 itérations sur 4 threads. Chaque couleur = un thread ; la largeur d'une case = coût de l'itération. Compare la durée totale (ligne verticale) : en <b>irrégulier</b>, static déséquilibre, dynamic/guided rééquilibrent.</figcaption></figure>
+<div class="tw"><table>
+<tr><th>Type</th><th>Répartition</th><th>Quand l'utiliser</th></tr>
+<tr><td><code>static</code></td><td>décidée avant l'exécution (blocs contigus, ou chunks distribués en tourniquet)</td><td>tâches <b>régulières</b> ; pas de surcoût</td></tr>
+<tr><td><code>dynamic</code></td><td>un thread libre prend le prochain chunk</td><td>tâches <b>irrégulières</b> ; bien équilibré mais synchronisations</td></tr>
+<tr><td><code>guided</code></td><td>chunks de taille décroissante</td><td>compromis</td></tr>
+<tr><td><code>runtime</code></td><td>lit <code>OMP_SCHEDULE</code> (ex. <code>export OMP_SCHEDULE="static,3"</code>)</td><td>tester sans recompiler</td></tr>
+</table></div>
+
+<h3>Concurrence d'accès (race condition)</h3>
+<p>Une <b>compétition d'accès</b> se produit quand plusieurs threads accèdent à la même variable partagée et que l'un au moins écrit : le résultat dépend de l'ordonnancement.</p>
+<pre><code>int s = 0;
+#pragma omp parallel for
+for (int i = 0; i &lt; N; i++)
+    s += t[i];              // ✘ RACE : lecture-modification-écriture non atomique => résultat faux et variable</code></pre>
+<div class="tw"><table>
+<tr><th>Solution</th><th>Code</th><th>Remarque</th></tr>
+<tr><td><b>reduction</b> (la bonne)</td><td><code>#pragma omp parallel for reduction(+:s)</code></td><td>chaque thread somme en privé, combinaison à la fin : rapide et correct</td></tr>
+<tr><td><code>atomic</code></td><td><code>#pragma omp atomic</code> <code>s += t[i];</code></td><td>une <b>seule instruction</b>, accès mémoire (lecture/écriture/lecture+écriture)</td></tr>
+<tr><td><code>critical</code></td><td><code>#pragma omp critical</code> <code>{ s += t[i]; }</code></td><td>exclusion mutuelle d'un <b>bloc</b> ; sérialise ⇒ lent</td></tr>
+<tr><td>privatiser</td><td><code>private(tmp)</code></td><td>une variable temporaire partagée par erreur est la cause n°1 de bugs</td></tr>
+</table></div>
+<pre><code>double t0 = omp_get_wtime();
+#pragma omp parallel for reduction(+:s)
+for (int i = 0; i &lt; N; i++) s += t[i];
+double dt = omp_get_wtime() - t0;      // mesure du temps (pas clock() : il cumule le temps CPU de tous les threads)</code></pre>
+
+<div class="warn"><div class="lbl">Boucles parallélisables ?</div>
+<code>a[i] = b[i] + c[i]</code> ✔ (indépendantes). <code>a[i] = a[i-1] + b[i]</code> ✘ (dépendance entre itérations : à reformuler). <code>x = f(i); a[i] = x;</code> avec <code>x</code> partagée ✘ (race) → <code>private(x)</code> ou déclarer <code>x</code> dans la boucle.</div>
+
+<h4>Performances : localité et faux partage</h4>
+<ul>
+<li><b>Localité</b> : en C, les tableaux sont stockés <b>par lignes</b> ; parcourir <code>a[i][j]</code> avec <code>j</code> en boucle interne est rapide. Parfois il faut <b>transposer</b> une matrice. Penser au <code>schedule</code> (static sur des accès contigus ≫ <code>static,1</code>).</li>
+<li><b>False sharing</b> (effet ping-pong) : deux threads écrivent des variables <i>différentes</i> situées dans la <b>même ligne de cache</b> ; la ligne rebondit entre les caches. Remède : espacer/ padder les données par thread ou utiliser <code>reduction</code>.</li>
+<li>Retenir : le modèle est « transparent » (facile à écrire) mais <b>obtenir de la performance exige de la vigilance</b> : clarifier les objectifs fonctionnels, profiler pour trouver les surcoûts.</li>
+</ul>
+
+<h3>Synchronisation</h3>
+<ul>
+<li><b>Implicite</b> : barrière à la fin d'une région parallèle, d'une zone <code>sections</code>, d'une boucle parallèle — <b>sauf</b> clause <code>nowait</code>.</li>
+<li><b>Explicite</b> : <code>#pragma omp barrier</code> ; verrous <code>omp_lock_t</code> : <code>omp_init_lock</code>, <code>omp_set_lock</code> (<b>bloquant</b>), <code>omp_unset_lock</code>, <code>omp_test_lock</code> (<b>non bloquant</b> : renvoie 1 si on a pu verrouiller, 0 sinon — permet de rester actif en attendant), <code>omp_destroy_lock</code>. <b>Penser à déverrouiller</b> (après <code>set</code> ou un <code>test</code> réussi).</li>
+</ul>
+
+<h3>Mesurer le temps</h3>
+<div class="tw"><table>
+<tr><th>Outil</th><th>Usage</th></tr>
+<tr><td><code>time ./a.out</code></td><td>mesure externe, tout le programme</td></tr>
+<tr><td><code>clock()</code> (<code>time.h</code>) / <code>CLOCKS_PER_SEC</code></td><td>temps CPU, mesure une partie du code (séquentiel)</td></tr>
+<tr><td><code>omp_get_wtime()</code></td><td>temps « mur » OpenMP (secondes)</td></tr>
+<tr><td><code>MPI_Wtime()</code></td><td>idem en MPI (majuscules ; pas de « get »)</td></tr>
+</table></div>
+</section>
+
+<!-- ======================================================= 6 -->
+<section class="chap">
+<h2><span class="num">6</span>Programmation par passage de messages : MPI</h2>
+
+<div class="def"><div class="lbl">Le modèle</div>
+Plusieurs <b>processus</b> (un par processeur), chacun avec <b>sa propre mémoire</b> (pas de partage), qui communiquent par <b>envois et réceptions de messages</b> : échange de données + synchronisation. Adapté aux architectures à mémoire distribuée (MIMD) : multi-ordinateurs, clusters. Similaire au modèle tâche/canal (tâche → processus → processeur ; canal possible entre tous les processus).</div>
+<div class="grid2">
+<div class="box plain"><div class="lbl">Avantages</div><b>Efficacité</b> (optimisation fine possible), <b>portabilité</b> du code (standard : MPI-1 1994, MPI-2 1997, MPI-3 2012, MPI-4 2021, MPI-5 2025). Attention : portabilité du code ≠ portabilité de la performance !</div>
+<div class="box plain"><div class="lbl">Inconvénients</div>Programmation <b>difficile</b> : on gère explicitement la distribution des données, l'ordonnancement, les communications ⇒ long, source d'erreurs.</div>
+</div>
+
+<h3>Squelette d'un programme MPI</h3>
+<pre><code>#include &lt;stdio.h&gt;
+#include &lt;mpi.h&gt;
+int main(int argc, char *argv[]) {
+    int id, p;
+    MPI_Init(&amp;argc, &amp;argv);                 // 1 seule fois, avant tout autre appel MPI
+    MPI_Comm_rank(MPI_COMM_WORLD, &amp;id);      // mon rang : 0 .. p-1
+    MPI_Comm_size(MPI_COMM_WORLD, &amp;p);       // nombre de processus
+    printf("Hello world du processus %d de %d\n", id, p);
+    MPI_Finalize();                           // dernier appel MPI
+    return 0;
+}
+// compilation :  mpicc prog.c -o prog      exécution :  mpirun -np 4 ./prog</code></pre>
+<ul>
+<li><b>SPMD</b> : chaque processus exécute <b>une copie</b> du programme, avec <b>ses propres variables</b>. Pour différencier les rôles : <code>if (id == 0) {…} else {…}</code>.</li>
+<li><b>Communicateur</b> : ensemble de processus pouvant communiquer ; <code>MPI_COMM_WORLD</code> = tous. Les fonctions MPI en demandent un en argument.</li>
+<li>Appels : <code>rc = MPI_Xxx_xxx(...)</code> ; <code>rc</code> = code d'erreur. Types : <code>MPI_INT, MPI_FLOAT, MPI_DOUBLE, MPI_CHAR, MPI_LONG, MPI_SHORT, MPI_UNSIGNED</code>.</li>
+</ul>
+
+<h3>Communications collectives (<b>tous</b> les processus doivent appeler la fonction)</h3>
+<figure class="fig"><div id="coll" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px"></div>
+<figcaption>Quatre processus P0…P3. Avant (gris) → après (couleur). Le <b>root</b> est le processus 0.</figcaption></figure>
+
+<div class="tw"><table>
+<tr><th>Fonction</th><th>Signature</th><th>Rôle</th></tr>
+<tr><td><b>Reduce</b></td><td><code>MPI_Reduce(&amp;operand, &amp;result, count, type, op, root, comm)</code></td><td>combine les valeurs de tous (opérations <code>MPI_SUM, MPI_PROD, MPI_MAX, MPI_MIN, MPI_BAND…</code>) ; le résultat est sur <code>root</code></td></tr>
+<tr><td><b>Bcast</b></td><td><code>MPI_Bcast(buffer, count, type, root, comm)</code></td><td><code>root</code> envoie à tous</td></tr>
+<tr><td><b>Scatter</b></td><td><code>MPI_Scatter(sendbuf, sendcnt, sendtype, recvbuf, recvcnt, recvtype, root, comm)</code></td><td>découpe le tableau de <code>root</code> en parts égales, une par processus</td></tr>
+<tr><td><b>Gather</b></td><td><code>MPI_Gather(sendbuf, sendcnt, …, recvbuf, recvcnt, …, root, comm)</code></td><td>rassemble les morceaux sur <code>root</code> (inverse de Scatter)</td></tr>
+<tr><td>variantes</td><td><code>MPI_Scatterv/Gatherv</code> (tailles variables), <code>Allgather</code>, <code>Alltoall</code>…</td><td></td></tr>
+<tr><td><b>Barrier</b></td><td><code>MPI_Barrier(comm)</code></td><td>tous attendent que tous soient arrivés (avant de chronométrer avec <code>MPI_Wtime()</code>)</td></tr>
+</table></div>
+<div class="warn"><div class="lbl">Pièges</div><code>count</code> dans Scatter/Gather = nombre d'éléments <b>par processus</b>, pas le total. Dans <code>MPI_Reduce</code>, le résultat n'a de sens que sur <code>root</code>. Une collective appelée par seulement certains processus ⇒ blocage.</div>
+
+<h3>Communications point-à-point</h3>
+<pre><code>MPI_Send(&amp;message, count, datatype, dest,   tag, comm);
+MPI_Recv(&amp;message, count, datatype, source, tag, comm, &amp;status);   // status : MPI_SOURCE, MPI_TAG, MPI_ERROR
+
+if (id == i)      MPI_Send(...);       // le processus i envoie à j
+else if (id == j) MPI_Recv(...);       // le processus j reçoit de i</code></pre>
+<ul>
+<li><b>Recv</b> est <b>bloquant</b> : le processus attend l'arrivée du message. Selon le cours, <b>Send</b> est vu comme <b>non bloquant</b> (le processus peut reprendre ses calculs après l'envoi), comme dans le modèle tâche/canal.<br><span style="font-size:15px;color:var(--muted)"><i>(Précision : en MPI réel, <code>MPI_Send</code> peut bloquer jusqu'à ce que le tampon soit réutilisable — selon la taille du message ; pour du vraiment non bloquant il y a <code>MPI_Isend</code>. Raisonne toujours « au pire » pour détecter un deadlock.)</i></span></li>
+<li><code>tag</code> : étiquette pour identifier le message ; <code>source</code>/<code>dest</code> : rangs.</li>
+</ul>
+
+<h4>Verrou mortel (deadlock)</h4>
+<div class="grid2">
+<div class="box warn"><div class="lbl">✘ Deadlock</div>
+<pre style="margin:6px 0 0"><code>if (id == 0) {
+  MPI_Recv(&amp;b,1,MPI_FLOAT,1,0,comm,&amp;st);
+  MPI_Send(&amp;a,1,MPI_FLOAT,1,0,comm);
+} else if (id == 1) {
+  MPI_Recv(&amp;a,1,MPI_FLOAT,0,0,comm,&amp;st);
+  MPI_Send(&amp;b,1,MPI_FLOAT,0,0,comm);
+}</code></pre>0 attend un message de 1 qui attend un message de 0 : <b>aucun ne sort du Recv</b>.</div>
+<div class="box key"><div class="lbl">✔ Correction</div>
+<pre style="margin:6px 0 0"><code>if (id == 0) {
+  MPI_Send(&amp;a,1,MPI_FLOAT,1,0,comm);
+  MPI_Recv(&amp;b,1,MPI_FLOAT,1,0,comm,&amp;st);
+} else if (id == 1) {
+  MPI_Recv(&amp;a,1,MPI_FLOAT,0,0,comm,&amp;st);
+  MPI_Send(&amp;b,1,MPI_FLOAT,0,0,comm);
+}</code></pre>Casser la symétrie (un envoie d'abord, l'autre reçoit d'abord), ou <code>MPI_Sendrecv</code>. Autres causes : mauvais <code>tag</code>, mauvaise source/destination.</div>
+</div>
+
+<h3>Exemple complet : compter les solutions du circuit</h3>
+<pre><code>#include &lt;mpi.h&gt;
+#include &lt;stdio.h&gt;
+int main(int argc, char *argv[]) {
+    int id, p, nb_solutions = 0, nb_total = 0;
+    MPI_Init(&amp;argc, &amp;argv);
+    MPI_Comm_rank(MPI_COMM_WORLD, &amp;id);
+    MPI_Comm_size(MPI_COMM_WORLD, &amp;p);
+
+    MPI_Barrier(MPI_COMM_WORLD);
+    double t0 = MPI_Wtime();
+
+    for (int i = id; i &lt; 65536; i += p)        // allocation cyclique (modulo p)
+        nb_solutions += verifier_circuit(id, i);     // renvoie 1 si l'affectation i satisfait le circuit
+
+    MPI_Reduce(&amp;nb_solutions, &amp;nb_total, 1, MPI_INT, MPI_SUM, 0, MPI_COMM_WORLD);
+
+    double t1 = MPI_Wtime();
+    if (id == 0) printf("%d solutions, temps %f s\n", nb_total, t1 - t0);
+    MPI_Finalize();
+    return 0;
+}</code></pre>
+<div class="key"><div class="lbl">Réflexe de conception</div>
+Un bon programme MPI limite les communications et équilibre la charge. Ensuite dans le cours : crible d'Ératosthène, algorithme de Floyd, produit matrice-vecteur ; et « algorithmique sur l'hypercube » (non fourni dans les supports reçus).</div>
+</section>
+
+<!-- ======================================================= 7 -->
+<section class="chap" data-part="td">
+<h2><span class="num">7</span>Exercices type DST (avec corrections)</h2>
+
+<div class="ds"><div class="lbl">Exercice 1 — Accélération et efficacité</div>
+Un programme met 200 s en séquentiel. Sur 8 cœurs : 35 s ; sur 16 cœurs : 22 s. Calculer accélération et efficacité. Commenter.
+<details class="sol"><summary>Correction</summary><div>
+8 cœurs : $\mathrm{Acc}=200/35=5{,}71$, $\mathrm{Eff}=71\,\%$. 16 cœurs : $\mathrm{Acc}=200/22=9{,}09$, $\mathrm{Eff}=57\,\%$. Doubler les cœurs ne gagne que ×1,6 : surcoût de communication/synchronisation et/ou partie séquentielle (Amdahl). On peut estimer $s$ : avec $\mathrm{Acc}(8)=5{,}71=\frac1{s+(1-s)/8}$, $s+\frac{1-s}8=0{,}175\Rightarrow\frac{7s}8=0{,}05\Rightarrow s\approx5{,}7\,\%$ (et prévoirait $\mathrm{Acc}(16)\approx1/(0{,}057+0{,}059)\approx8{,}6$ ; on mesure 9,09 : estimation grossière, car le surcoût ne se comporte pas exactement comme une fraction séquentielle constante).</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 2 — Amdahl</div>
+10 % d'un programme est intrinsèquement séquentiel. (a) Accélération maximale avec 16 processeurs ? avec une infinité ? (b) Quelle fraction séquentielle maximale pour atteindre 8 sur 16 processeurs ?
+<details class="sol"><summary>Correction</summary><div>
+(a) $\mathrm{Acc}(16)\le\dfrac1{0{,}1+0{,}9/16}=\dfrac1{0{,}15625}=6{,}4$ ; limite $1/s=10$. (b) $\dfrac1{s+(1-s)/16}=8\Rightarrow s+\frac{1-s}{16}=\frac18\Rightarrow16s+1-s=2\Rightarrow s=\frac1{15}\approx6{,}7\,\%$.</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 3 — Graphe de dépendance</div>
+Programme : <code>a=2; b=3; c=3; m=(a+c)/2; s=(a²+b²)/2; v=s−m²</code>. Dessiner le graphe, donner le chemin critique, le parallélisme maximal et l'accélération théorique (toutes les tâches durent 1).
+<details class="sol"><summary>Correction</summary><div>
+Voir la figure du chapitre 4 : A, B, C indépendantes ; D←(A,C) ; E←(A,B) ; F←(D,E). Chemin critique de longueur 3 (ex. A→D→F). Largeur max 3 (niveau 1). $T_{seq}=6$, $T_\infty=3$, accélération maximale $=2$. Parallélisme de <b>tâches</b> (opérations différentes).</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 4 — Réduction</div>
+On additionne $n=1000$ valeurs sur $p=8$ processeurs, $\chi=1$ µs, $\lambda=10$ µs. Donner le temps, l'accélération, et comparer à $p=64$.
+<details class="sol"><summary>Correction</summary><div>
+$T(8)=(125-1)\cdot1+\lg8\,(10+1)=124+33=157$ µs ; $T_{seq}=999$ µs ; $\mathrm{Acc}=6{,}36$ (efficacité 80 %).
+$T(64)=(\lceil1000/64\rceil-1)+6\cdot11=(16-1)+66=81$ µs ; $\mathrm{Acc}=12{,}3$ (efficacité 19 %). Plus de processeurs ⇒ plus rapide ici, mais l'efficacité s'effondre : le terme $\lg p\,(\lambda+\chi)$ domine.</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 5 — OpenMP : trouver les erreurs</div>
+<pre style="margin:6px 0"><code>double x, s = 0;
+#pragma omp parallel for
+for (int i = 0; i &lt; N; i++) {
+    x = f(i);
+    s += x;
+}</code></pre>
+Quels problèmes ? Corriger. Que se passe-t-il pour <code>a[i] = a[i-1] + b[i]</code> ?
+<details class="sol"><summary>Correction</summary><div>
+<code>x</code> est partagée : chaque thread écrase la valeur des autres (<b>race</b>). <code>s</code> est modifiée sans protection (<b>race</b>). Correction :
+<pre style="margin:6px 0"><code>double s = 0;
+#pragma omp parallel for reduction(+:s)
+for (int i = 0; i &lt; N; i++) {
+    double x = f(i);      // variable locale à l'itération => privée
+    s += x;
+}</code></pre>
+<code>a[i] = a[i-1] + b[i]</code> : chaque itération dépend de la précédente (dépendance « portée par la boucle ») : on ne peut pas la paralléliser telle quelle ; il faut reformuler (algorithme de préfixes parallèles) ou la laisser séquentielle.</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 6 — Ordonnancement OpenMP</div>
+Une boucle de 1000 itérations dont le coût croît linéairement avec $i$ tourne sur 4 threads. Quel <code>schedule</code> choisir et pourquoi ? Et si toutes les itérations coûtent pareil ?
+<details class="sol"><summary>Correction</summary><div>
+Coût irrégulier ⇒ <code>static</code> (4 blocs contigus) donne au dernier thread le bloc le plus lourd : déséquilibre. Utiliser <code>dynamic</code> avec un chunk raisonnable (ex. 10–50) ou <code>guided</code>, ou <code>static,1</code> (tourniquet) ici aussi efficace car le coût est régulièrement croissant. Coût identique ⇒ <code>static</code> : pas de surcoût de répartition.</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 7 — MPI</div>
+(a) Écrire un programme qui calcule $\sum_{k=1}^{N}k$ avec $p$ processus (répartition par blocs, $N$ multiple de $p$) et affiche le résultat sur le processus 0. (b) Le code suivant se bloque-t-il ? <code>if(id==0){MPI_Send(&amp;x,1,MPI_INT,1,0,c); MPI_Recv(&amp;y,1,MPI_INT,1,0,c,&amp;st);} else if(id==1){MPI_Send(&amp;y,1,MPI_INT,0,0,c); MPI_Recv(&amp;x,1,MPI_INT,0,0,c,&amp;st);}</code>
+<details class="sol"><summary>Correction</summary><div>
+<pre style="margin:6px 0"><code>long local = 0, total = 0;
+int debut = id*(N/p) + 1, fin = (id+1)*(N/p);
+for (int k = debut; k &lt;= fin; k++) local += k;
+MPI_Reduce(&amp;local, &amp;total, 1, MPI_LONG, MPI_SUM, 0, MPI_COMM_WORLD);
+if (id == 0) printf("%ld\n", total);          // N(N+1)/2</code></pre>
+(b) Dans le modèle du cours (Send non bloquant) : non. En pratique MPI : <b>risque</b> de blocage si les messages sont trop gros pour être mis en tampon (les deux <code>Send</code> attendent). Pour être sûr : casser la symétrie ou utiliser <code>MPI_Sendrecv</code>.</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 8 — Brent et Top500</div>
+(a) Un algorithme PRAM fait $N=4096$ opérations en temps parallèle $T_{par}=12$. Borne sur $p=32$ processeurs ? (b) Une machine a $R_{peak}=200$ PFlops, $R_{max}=150$ PFlops et consomme 10 MW : efficacité et GFlops/W ?
+<details class="sol"><summary>Correction</summary><div>
+(a) $T_{32}\lesssim4096/32+12=140$ étapes. (b) $150/200=75\,\%$ ; $150\cdot10^6\ \text{GFlops}/10^7\ \text{W}=15$ GFlops/W.</div></details></div>
+</section>
+
+<!-- ======================================================= 8 -->
+<!--AN:an01:START-->
+<section class="chap" id="annales01" data-part="annales">
+<h2><span class="num">7b</span>Annales : le DST de janvier 2026 (avec corrections)</h2>
+<p class="lead">Le devoir surveillé terminal de janvier 2026 (2 h, aucun document) a quatre exercices : <b>simuler un anneau sur un arbre</b>, <b>algorithmique sur l'hypercube</b>, <b>réduction OpenMP</b>, <b>Dijkstra parallèle avec MPI</b>. Les deux premiers portent sur des notions absentes des chapitres précédents ; elles sont rappelées en tête de chaque exercice. Les codes C (OpenMP, MPI) et la simulation de l'hypercube ont été <b>compilés et exécutés</b> : les résultats affichés sont réels. Cherche d'abord, puis ouvre la correction.</p>
+<div class="box key"><div class="lbl">Les clauses attendues au DST</div>
+<ul style="margin:.2em 0 0"><li><b>La clarté et la propreté</b> comptent dans la note (énoncé en tête).</li><li>OpenMP : savoir écrire une boucle parallèle avec <code>reduction</code> et <code>if</code>, savoir faire la même réduction « à la main » (<code>critical</code> ou <code>atomic</code>), savoir compiler (<code>-fopenmp</code>) et lancer avec $N$ threads.</li><li>MPI : savoir choisir une <b>décomposition des données</b>, et la bonne <b>opération collective</b> (<code>MPI_Bcast</code>, <code>MPI_Scatter</code>, <code>MPI_Gather</code>, <code>MPI_Allreduce</code> avec <code>MPI_MINLOC</code>).</li></ul></div>
+
+<div class="box ds"><div class="lbl">Exercice 1 — Simulation d'un anneau sur un arbre</div>
+On souhaite simuler l'anneau de 6 nœuds $A_6$ (nœuds $1,\dots,6$, arêtes $12,23,34,45,56,61$) sur l'arbre $A$ à 6 nœuds : $a$ est relié à $b$ et $d$ ; $b$ à $c$ ; $d$ à $e$ et $f$.
+<ol>
+<li>Montrer qu'il est possible de proposer une telle simulation.</li>
+<li>Au vu des caractéristiques des deux réseaux, montrer qu'une telle simulation ne peut pas avoir une congestion moyenne de moins de $5/6$.</li>
+<li>Proposer une simulation et déterminer ses valeurs caractéristiques.</li>
+</ol>
+<div class="box def"><div class="lbl">Vocabulaire : simuler un réseau $G$ (invité) sur un réseau $H$ (hôte)</div>
+Une simulation, c'est (1) un <b>placement</b> $\phi:V_G\to V_H$ qui dit quel nœud de $H$ joue le rôle de chaque nœud de $G$ ; (2) un <b>routage</b> : chaque arête $(u,v)$ de $G$ est remplacée par un <b>chemin</b> dans $H$ entre $\phi(u)$ et $\phi(v)$. Valeurs caractéristiques : <b>charge</b> (nombre maximal de nœuds de $G$ sur un même nœud de $H$) ; <b>dilatation</b> (longueur du plus long chemin) ; <b>congestion d'une arête de $H$</b> (nombre de chemins qui l'empruntent), maximale ou moyenne.</div>
+<details class="sol"><summary>Correction</summary><div>
+<p><b>1. Possibilité.</b> $A_6$ et $A$ ont <b>6 nœuds</b> chacun, donc on peut placer chaque nœud de l'anneau sur un nœud distinct de l'arbre (charge $1$). L'arbre est <b>connexe</b> : entre deux nœuds il existe un (unique) chemin, donc chaque arête de l'anneau peut être routée. La simulation est possible.</p>
+<p><b>2. Borne sur la congestion.</b> La somme des congestions des arêtes de $A$ est égale à la somme des longueurs des chemins : $\sum_{e\in E_A}c(e)=\sum_{e'\in E_{A_6}}|\rho(e')|$. L'arbre est connexe et l'anneau touche tous ses nœuds : chacune des $5$ arêtes de $A$ est empruntée au moins une fois (sinon l'arbre serait coupé en deux sans lien entre les deux morceaux), donc $\sum c(e)\ge5$ ; rapporté aux $6$ arêtes de l'anneau cela donne une congestion moyenne $\ge\frac56$. <i>(La définition exacte de la « congestion moyenne » dépend du cours ; avec cette normalisation on retrouve la borne demandée. Le corrigé d'origine se contente de l'argument « 6 chemins de longueur au moins 1 ».)</i></p>
+<p>On peut en fait <b>faire beaucoup mieux</b> : retirer une arête de l'arbre le coupe en deux morceaux non vides ; l'anneau est un cycle et doit donc <b>traverser la coupure au moins deux fois</b> (une fois pour aller, une pour revenir). Chaque arête de $A$ a donc une congestion $\ge2$ et $\sum c(e)\ge10$ : la congestion moyenne par arête de l'arbre est $\ge2$.</p>
+<p><b>3. Une simulation.</b> Placement : $\phi(1)=a,\ \phi(2)=b,\ \phi(3)=c,\ \phi(4)=e,\ \phi(5)=f,\ \phi(6)=d$. Routage :</p>
+<div class="tw"><table>
+<tr><th>Arête de $A_6$</th><th>Chemin dans $A$</th><th class="c">Longueur</th></tr>
+<tr><td>(1,2)</td><td>$a\to b$</td><td class="c">1</td></tr>
+<tr><td>(2,3)</td><td>$b\to c$</td><td class="c">1</td></tr>
+<tr><td>(3,4)</td><td>$c\to b\to a\to d\to e$</td><td class="c">4</td></tr>
+<tr><td>(4,5)</td><td>$e\to d\to f$</td><td class="c">2</td></tr>
+<tr><td>(5,6)</td><td>$f\to d$</td><td class="c">1</td></tr>
+<tr><td>(6,1)</td><td>$d\to a$</td><td class="c">1</td></tr>
+</table></div>
+<p><b>Valeurs caractéristiques</b> : charge $1$ ; <b>dilatation</b> $=4$ (le chemin $(3,4)$) ; la somme des longueurs vaut $10$ ; chaque arête de l'arbre est empruntée exactement deux fois ($ab$ : chemins $(1,2)$ et $(3,4)$ ; $bc$ : $(2,3)$ et $(3,4)$ ; $ad$ : $(3,4)$ et $(6,1)$ ; $de$ : $(3,4)$ et $(4,5)$ ; $df$ : $(4,5)$ et $(5,6)$), donc <b>congestion maximale $2$</b> et <b>congestion moyenne $\frac{10}5=2$</b> par arête de l'arbre, ce qui atteint la borne $2$ : elle est <b>optimale</b>. Dilatation moyenne $\frac{10}6=\frac53$.</p></div></details></div>
+
+<div class="box ds"><div class="lbl">Exercice 2 — Algorithmique sur l'hypercube</div>
+Soit $d\ge1$, $n=2^d$ ; les nœuds $P_0,\dots,P_{n-1}$ de l'hypercube $H_d$ ont chacun une valeur $X$. <b>1°)</b> Algorithme pour que chaque nœud dispose, dans $Y$, du produit de toutes les valeurs. <b>2°)</b> Algorithme pour que $P_i$ dispose dans $\pi(i)$ du produit $\prod_{k=0}^iX(k)$.
+<div class="box def"><div class="lbl">L'hypercube $H_d$</div>
+$n=2^d$ nœuds numérotés de $0$ à $n-1$ ; deux nœuds sont voisins si leurs numéros (en binaire) diffèrent d'<b>un seul bit</b>. Le voisin de $P_i$ selon la dimension $k$ est $P_{i\ \mathrm{XOR}\ 2^k}$. Le diamètre est $d=\log_2n$ : on s'attend à des algorithmes en $d$ étapes.</div>
+<details class="sol"><summary>Correction</summary><div>
+<p><b>1°) Produit global (réduction + diffusion, « all-reduce »).</b> À chaque étape $k=0,\dots,d-1$, <b>tous les nœuds en même temps</b> échangent leur valeur courante avec leur voisin de dimension $k$ et la multiplient avec ce qu'ils reçoivent.</p>
+<pre><code>Y := X
+pour k de 0 à d-1 :
+    voisin := mon_id XOR 2^k
+    envoyer Y à voisin ; recevoir Yv de voisin    (échange simultané)
+    Y := Y * Yv</code></pre>
+<p><i>Pourquoi ça marche :</i> après l'étape $k$, $Y$ contient le produit des valeurs du sous-cube de dimension $k+1$ auquel appartient le nœud (chaque échange réunit deux sous-cubes de même taille, disjoints). Après $d$ étapes, le sous-cube est l'hypercube entier. Coût : <b>$d=\log_2n$ étapes</b>.</p>
+<p><b>2°) Produit préfixé (« scan »).</b> Chaque nœud garde deux quantités : $\pi$ (son préfixe en cours de construction) et $t$ (le produit de son sous-cube courant, comme dans 1°). À l'étape $k$, il échange $t$ avec son voisin ; s'il est dans la moitié « haute » (son numéro est plus grand que celui du voisin), les nœuds du voisin le <b>précèdent</b> dans l'ordre : il multiplie $\pi$ par le $t$ reçu.</p>
+<pre><code>π := X ;  t := X
+pour k de 0 à d-1 :
+    voisin := mon_id XOR 2^k
+    envoyer t à voisin ; recevoir tv de voisin
+    si mon_id &gt; voisin :  π := tv * π
+    t := t * tv</code></pre>
+<p><i>Exemple $d=2$, $X=(2,3,5,7)$ :</i> après l'étape $k=0$ (paires $P_0P_1$ et $P_2P_3$) : $t=(6,6,35,35)$ et $\pi=(2,6,5,35)$ (les nœuds $P_1$ et $P_3$, plus grands que leur voisin, ont multiplié leur $\pi$ par la valeur du voisin). Étape $k=1$ (paires $P_0P_2$ et $P_1P_3$) : $P_2$ reçoit $t=6$ de $P_0$ et fait $\pi_2=6\times5=30$ ; $P_3$ reçoit $t=6$ de $P_1$ et fait $\pi_3=6\times35=210$ ; $P_0$ et $P_1$ ne changent pas. Résultat $\pi=(2,6,30,210)$ ✓. Coût : $d$ étapes.</p>
+<p><i>Vérification :</i> cet algorithme a été simulé sur des hypercubes de dimension 1 à 6 avec des valeurs aléatoires ; il rend toujours le bon produit global et les bons préfixes (fichier <code>Annales/CHPS0701/hypercube.py</code>).</p></div></details></div>
+
+<div class="box ds"><div class="lbl">Exercice 3 — OpenMP : réduction parallèle</div>
+Une fonction <code>f</code> (fichier <code>fonction.c</code>, prototype dans <code>fonction.h</code>) évalue les entiers positifs. On veut la <b>moyenne des évaluations des $n$ premiers entiers positifs</b>, $n$ étant passé en argument ; le calcul de la somme doit s'effectuer en parallèle lorsque $n>10\,000$. <b>1°)</b> Écrire <code>moyenne.c</code> : pour la boucle, utiliser simultanément la clause conditionnelle et la clause de réduction. <b>2°)</b> Modifications pour faire la réduction « à la main ». <b>3°)</b> Commandes de compilation (gcc ou icc, sans makefile) et d'exécution avec 20 threads pour $n=1\,000\,000$.
+<details class="sol"><summary>Correction</summary><div>
+<p><b>1°)</b> La clause <code>if(n &gt; 10000)</code> rend la région parallèle seulement si la condition est vraie ; <code>reduction(+:somme)</code> donne à chaque thread une copie privée de <code>somme</code>, initialisée à $0$, et additionne les copies à la fin.</p>
+<pre><code>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;omp.h&gt;
+#include "fonction.h"
+
+int main(int argc, char *argv[]) {
+    if (argc != 2) {
+        fprintf(stderr, "Usage : %s &lt;n&gt;\n", argv[0]);
+        return 1;
+    }
+    int n = atoi(argv[1]);
+    double somme = 0.0;
+
+    /* clause if : parallèle seulement si n est assez grand ; clause reduction : une somme privée par thread, additionnées à la fin */
+    #pragma omp parallel for reduction(+:somme) if(n &gt; 10000)
+    for (int i = 1; i &lt;= n; i++)
+        somme += f(i);
+
+    printf("Moyenne : %f\n", somme / n);
+    return 0;
+}</code></pre>
+<p><b>2°) Réduction à la main.</b> On enlève la clause <code>reduction</code>, on ouvre une région parallèle, on donne à chaque thread une <b>somme locale privée</b> (déclarée dans la région), puis on l'ajoute à la somme globale dans une section <b>critique</b> (un seul thread à la fois). Sans cette protection, plusieurs threads liraient-modifieraient-écriraient <code>somme</code> en même temps : une <i>race condition</i> et un résultat faux.</p>
+<pre><code>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;omp.h&gt;
+#include "fonction.h"
+
+int main(int argc, char *argv[]) {
+    if (argc != 2) {
+        fprintf(stderr, "Usage : %s &lt;n&gt;\n", argv[0]);
+        return 1;
+    }
+    int n = atoi(argv[1]);
+    double somme = 0.0;
+
+    #pragma omp parallel if(n &gt; 10000)
+    {
+        double somme_locale = 0.0;              /* variable privée de chaque thread */
+
+        #pragma omp for
+        for (int i = 1; i &lt;= n; i++)
+            somme_locale += f(i);
+
+        #pragma omp critical                     /* un seul thread à la fois ajoute sa somme à la somme globale */
+        somme += somme_locale;
+    }
+
+    printf("Moyenne : %f\n", somme / n);
+    return 0;
+}</code></pre>
+<p>Variante : remplacer <code>#pragma omp critical</code> par <code>#pragma omp atomic</code> (même rôle pour une simple addition, plus léger). <b>Ne pas</b> écrire <code>somme += f(i)</code> directement dans la boucle avec <code>critical</code> : on sérialiserait tous les appels, ce qui annule le parallélisme.</p>
+<p><b>3°) Compilation et exécution.</b></p>
+<pre><code>gcc -fopenmp -O2 -o moyenne moyenne.c fonction.c
+icc -qopenmp -O2 -o moyenne moyenne.c fonction.c        (avec icc, au choix)
+
+export OMP_NUM_THREADS=20 ; ./moyenne 1000000
+OMP_NUM_THREADS=20 ./moyenne 1000000                      (même chose en une ligne)</code></pre>
+<p><i>Test réel</i> (avec une fonction <code>f</code> de remplacement) : les deux versions donnent la même moyenne (<code>666.667180</code> pour $n=10^6$) avec 1 ou 20 threads ; avec $n=5000$ la région n'est pas parallèle (condition fausse).</p></div></details></div>
+
+<div class="box ds"><div class="lbl">Exercice 4 — Dijkstra parallèle avec MPI</div>
+Graphe orienté valué à $6$ sommets, matrice d'adjacence (999 = infini), origine $0$ : on cherche $\mathrm{dist}$, la longueur du plus court chemin de l'origine à chaque sommet. L'algorithme séquentiel : <code>dist[origine]=0</code> ; pour $i=0..n-2$ : <b>partie 1</b> choisir le <i>pivot</i>, sommet non couvert de distance minimale, le marquer couvert ; <b>partie 2</b> pour chaque sommet non couvert $j$, mettre à jour <code>dist[j] = min(dist[j], dist[pivot] + mat[pivot][j])</code>.
+<ol>
+<li>La boucle principale (indice $i$) peut-elle être parallélisée (itérations sur des processus différents) ?</li>
+<li>Parallélisme fonctionnel ou de données ?</li>
+<li>Comment chercher le sommet de distance minimale en MPI ?</li>
+<li>Pour la mise à jour, de quelles données a-t-on besoin pour chaque sommet $j$ ?</li>
+<li>Décomposition de la matrice : blocs de lignes ou blocs de colonnes ?</li>
+<li>(Décomposition par colonnes) Comment : a) donner $n$ à tous ; b) répartir les colonnes ; c) reconstituer les distances sur le processus 0 ?</li>
+<li>Proposer un code C/MPI complet.</li>
+</ol>
+<details class="sol"><summary>Correction</summary><div>
+<p><b>1°) Non.</b> Les itérations de la boucle principale sont <b>dépendantes</b> : l'itération $i$ a besoin du pivot choisi à $i-1$, des distances mises à jour aux itérations précédentes et de l'ensemble des sommets déjà couverts. On ne peut pas les exécuter en même temps.</p>
+<p><b>2°) Parallélisme de données.</b> Le parallélisme <i>fonctionnel</i> (des tâches différentes sur des processus différents) ne convient pas : les deux parties s'enchaînent (la partie 2 a besoin du pivot trouvé par la partie 1). Le parallélisme de <i>données</i> convient : dans chaque partie, on applique <b>la même opération à des sommets différents</b> (chercher un minimum, mettre à jour $\mathrm{dist}[j]$) ; on <b>distribue les sommets</b> entre les processus.</p>
+<p><b>3°) Minimum global.</b> Chaque processus calcule le <b>minimum local</b> (valeur et indice global) sur les sommets qu'il possède, puis <b>une réduction collective</b> <code>MPI_Allreduce</code> avec l'opération <code>MPI_MINLOC</code> sur des paires (valeur, indice) du type <code>MPI_2INT</code> donne à <b>tous</b> les processus la valeur minimale <i>et</i> l'indice du pivot.</p>
+<p><b>4°) Données pour la mise à jour.</b> Pour $j$ non couvert : <code>dist[pivot]</code> (la distance du pivot), <code>mat[pivot][j]</code> (le poids de l'arc pivot $\to j$), <code>dist[j]</code> et l'état <code>couvert[j]</code>. Schéma : la <b>ligne du pivot</b> de la matrice, le tableau <code>dist</code> et le sommet $j$ de la colonne.</p>
+<p><b>5°) Blocs de colonnes.</b> Avec des blocs de <b>lignes</b>, la ligne du pivot appartient à un seul processus qui devrait la diffuser à tous à chaque itération ($n$ valeurs). Avec des blocs de <b>colonnes</b>, chaque processus possède déjà $\mathrm{mat}[\text{pivot}][j]$ pour <b>ses</b> colonnes $j$ : il suffit de diffuser <code>dist[pivot]</code> (une seule valeur, déjà fournie par l'Allreduce). La décomposition par colonnes réduit donc les communications : elle est supérieure.</p>
+<p><b>6°)</b> a) $n$ est lu par le processus 0, puis <code>MPI_Bcast(&amp;n,1,MPI_INT,0,...)</code>. b) Le processus 0 lit la matrice <b>ligne par ligne</b> ; pour chaque ligne il appelle <code>MPI_Scatter</code> qui envoie $n/p$ valeurs consécutives (donc $n/p$ colonnes) à chaque processus, qui les range dans son bloc local. c) À la fin, <code>MPI_Gather</code> rassemble les $n/p$ distances locales de chaque processus dans le tableau complet sur le processus 0.</p>
+<p><b>7°) Code complet</b> (compilé avec <code>mpicc</code> et testé sur le graphe du sujet avec $p=1,2,3,6$ processus) :</p>
+<pre><code>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;mpi.h&gt;
+
+#define INF 999
+
+int main(int argc, char *argv[]) {
+    int rang, p, n, n_loc, origine, i, j;
+    int *mat_loc, *dist_loc, *dist_glob = NULL, *couvert, *ligne = NULL;
+    FILE *fichier = NULL;
+
+    MPI_Init(&amp;argc, &amp;argv);
+    MPI_Comm_rank(MPI_COMM_WORLD, &amp;rang);
+    MPI_Comm_size(MPI_COMM_WORLD, &amp;p);
+
+    /* a) le processus 0 lit n et le diffuse */
+    if (rang == 0) {
+        fichier = fopen("matrice_adj.txt", "r");
+        if (!fichier || fscanf(fichier, "%d", &amp;n) != 1) MPI_Abort(MPI_COMM_WORLD, 1);
+    }
+    MPI_Bcast(&amp;n, 1, MPI_INT, 0, MPI_COMM_WORLD);
+    n_loc = n / p;                                     /* n est un multiple de p */
+
+    mat_loc  = malloc(n * n_loc * sizeof(int));        /* n lignes, mes n_loc colonnes */
+    dist_loc = malloc(n_loc * sizeof(int));
+    couvert  = calloc(n, sizeof(int));                 /* connu de tous : mis à jour partout de la même façon */
+    if (rang == 0) { ligne = malloc(n * sizeof(int)); dist_glob = malloc(n * sizeof(int)); }
+
+    /* b) répartition par blocs de colonnes : pour chaque ligne, 0 la lit et en distribue n_loc valeurs à chacun */
+    for (i = 0; i &lt; n; i++) {
+        if (rang == 0)
+            for (j = 0; j &lt; n; j++) fscanf(fichier, "%d", &amp;ligne[j]);
+        MPI_Scatter(ligne, n_loc, MPI_INT, &amp;mat_loc[i * n_loc], n_loc, MPI_INT, 0, MPI_COMM_WORLD);
+    }
+    if (rang == 0) fclose(fichier);
+
+    if (rang == 0) { printf("Entrez l'origine : "); fflush(stdout); scanf("%d", &amp;origine); }
+    MPI_Bcast(&amp;origine, 1, MPI_INT, 0, MPI_COMM_WORLD);
+
+    for (j = 0; j &lt; n_loc; j++) dist_loc[j] = (rang * n_loc + j == origine) ? 0 : INF;
+
+    for (i = 0; i &lt; n - 1; i++) {
+        /* partie 1 : minimum local, puis minimum global (valeur ET indice) par MPI_Allreduce / MPI_MINLOC */
+        struct { int val; int idx; } loc = { INF, -1 }, glob;
+        for (j = 0; j &lt; n_loc; j++) {
+            int jg = rang * n_loc + j;
+            if (!couvert[jg] &amp;&amp; dist_loc[j] &lt; loc.val) { loc.val = dist_loc[j]; loc.idx = jg; }
+        }
+        MPI_Allreduce(&amp;loc, &amp;glob, 1, MPI_2INT, MPI_MINLOC, MPI_COMM_WORLD);
+        int pivot = glob.idx, dist_pivot = glob.val;
+        if (pivot &lt; 0) break;                          /* plus de sommet atteignable */
+        couvert[pivot] = 1;
+
+        /* partie 2 : mise à jour de mes colonnes ; seul dist[pivot] a circulé, la ligne pivot est dans mat_loc */
+        for (j = 0; j &lt; n_loc; j++) {
+            int jg = rang * n_loc + j;
+            if (!couvert[jg] &amp;&amp; dist_pivot + mat_loc[pivot * n_loc + j] &lt; dist_loc[j])
+                dist_loc[j] = dist_pivot + mat_loc[pivot * n_loc + j];
+        }
+    }
+
+    /* c) reconstitution du tableau des distances sur le processus 0 */
+    MPI_Gather(dist_loc, n_loc, MPI_INT, dist_glob, n_loc, MPI_INT, 0, MPI_COMM_WORLD);
+    if (rang == 0) {
+        printf("Distances :");
+        for (i = 0; i &lt; n; i++) printf(" %3d", dist_glob[i]);
+        printf("\n");
+    }
+    free(mat_loc); free(dist_loc); free(couvert);
+    if (rang == 0) { free(ligne); free(dist_glob); }
+    MPI_Finalize();
+    return 0;
+}</code></pre>
+<pre><code>mpicc -O2 -o dijkstra_mpi dijkstra_mpi.c
+mpirun -np 3 ./dijkstra_mpi        (n = 6 doit être un multiple du nombre de processus)</code></pre>
+<p><b>Résultat réel</b> pour l'origine $0$ : <code>0 2 5 3 6 9</code> (le tableau de la figure 3 du sujet) ; pour l'origine $3$ : <code>999 11 5 0 3 6</code> (le sommet $0$ n'est pas atteignable : distance infinie).</p>
+<div class="warn"><div class="lbl">Les pièges de cet exercice</div>
+<ul style="margin:0"><li><code>couvert</code> est un tableau <b>répliqué</b> (chaque processus le met à jour de la même façon avec le pivot commun) : ne pas le distribuer.</li><li>Le pivot est un indice <b>global</b> : <code>jg = rang*n_loc + j</code>.</li><li>Sans <code>MPI_MINLOC</code>, on trouve la valeur minimale mais pas <b>quel sommet</b> la porte.</li><li>Dans le code séquentiel de l'énoncé, si plus aucun sommet n'est atteignable <code>ind_min</code> reste à $-1$ : il faut tester avant d'écrire <code>couvert[ind_min]</code> (c'est le <code>if (pivot &lt; 0) break;</code> du code ci-dessus).</li></ul></div></div></details></div>
+</section>
+
+<!--AN:an01:END-->
+
+<section class="chap">
+<h2><span class="num">8</span>Fiche de survie avant le DST</h2>
+<div class="tw"><table>
+<tr><th>Thème</th><th>À retenir</th></tr>
+<tr><td>Speedup / efficacité</td><td>$\mathrm{Acc}=T_{seq}/T_{par}$ ; $\mathrm{Eff}=\mathrm{Acc}/n$</td></tr>
+<tr><td>Amdahl</td><td>$\mathrm{Acc}(n)\le\dfrac1{s+(1-s)/n}\le\dfrac1s$</td></tr>
+<tr><td>Machine</td><td>$R_{max}/R_{peak}$ ; GFlops/W ; Linpack/Top500 ; Green500</td></tr>
+<tr><td>Flynn</td><td>SISD, SIMD (GPU), MISD, MIMD ; SPMD (MPI, OpenMP)</td></tr>
+<tr><td>Johnson</td><td>UMA/SMP, NUMA/CC-NUMA, NoRMA, MVP</td></tr>
+<tr><td>Modèles</td><td>PRAM (CREW/CRCW) · DRAM · BSP · Brent : $T_p\lesssim N/p+T_{par}$</td></tr>
+<tr><td>Tâche/canal</td><td>Partitionnement → Communication → Agglomération → Assignation</td></tr>
+<tr><td>Réduction</td><td>$T=(n/p-1)\chi+\lceil\lg p\rceil(\lambda+\chi)$</td></tr>
+<tr><td>OpenMP</td><td><code>parallel</code>, <code>for</code>, <code>sections</code>, <code>single/master</code>, <code>critical/atomic</code>, <code>reduction</code>, <code>schedule</code>, <code>nowait</code>, <code>barrier</code></td></tr>
+<tr><td>MPI</td><td><code>Init, Comm_rank, Comm_size, Finalize</code> ; <code>Reduce, Bcast, Scatter, Gather</code> ; <code>Send, Recv</code> ; <code>Wtime, Barrier</code></td></tr>
+<tr><td>Erreurs classiques</td><td>race condition (variable partagée), deadlock (Recv/Recv), collective non appelée par tous, false sharing</td></tr>
+</table></div>
+<h4>Check-list (clique pour cocher)</h4>
+<ul class="chk">
+<li>Je sais calculer accélération, efficacité, et appliquer Amdahl (dans les deux sens).</li>
+<li>Je sais classer une architecture (Flynn / Johnson) et expliquer mémoire partagée vs distribuée.</li>
+<li>Je sais dessiner un graphe de dépendance et trouver le chemin critique.</li>
+<li>Je sais dérouler la méthodologie tâche/canal sur un exemple et analyser le temps d'une réduction.</li>
+<li>Je sais écrire une boucle OpenMP correcte (private, reduction, schedule) et repérer une race condition.</li>
+<li>Je sais écrire un programme MPI avec Reduce/Bcast/Scatter/Gather et repérer un deadlock.</li>
+</ul>
+<p class="footer">Le planning annonce aussi crible d'Ératosthène, Floyd, matrice-vecteur et hypercube : ils ne figurent pas dans les supports fournis, donc ne sont pas traités ici. Les « TD 1 – Programmes 1-3 » (circuit) non plus.</p>
+</section>
+
+<section class="chap" id="qcm">
+<h2><span class="num">9</span>Teste-toi : QCM d'auto-évaluation</h2>
+<p class="lead">Réponds <b>sans regarder le cours</b>, puis lis la correction : chaque réponse est corrigée tout de suite, avec l'explication et un lien vers la section à revoir. Recommence autant de fois que tu veux (les choix sont mélangés) : ton <b>meilleur score</b> est mémorisé dans ton navigateur.</p>
+<div class="qcm" data-course="0701"></div>
+</section>
+</main>
+</div>
+
+<script>
+addEventListener('DOMContentLoaded', function () {
+  const { chart, el } = Plot;
+  const fm = x => String(x).replace('.', ',');
+
+  /* ---- Amdahl ---- */
+  (function () {
+    const h = document.getElementById('amd');
+    function draw() {
+      h.innerHTML = ''; const s = +amds.value / 100, n = +amdn.value;
+      amdo.textContent = Math.round(s * 100) + ' %'; amdno.textContent = n;
+      const A = (s, p) => 1 / (s + (1 - s) / p);
+      const ymax = 32;
+      const c = chart(h, { w: 640, h: 270, xmin: 1, xmax: 64, ymin: 0, ymax, xticks: [1, 8, 16, 24, 32, 40, 48, 56, 64], yticks: [0, 8, 16, 24, 32], xlabel: 'processeurs n', ylabel: 'accélération' });
+      c.axes(); c.curve(p => p, 'a3 dash', 1, 32);
+      [0.05, 0.1, 0.2, 0.5].forEach((v, i) => { c.curve(p => A(v, p), ['a4', 'a1', 'a2', 'a4'][i] + (i === 3 ? ' dash' : ''), 1, 64); });
+      c.curve(p => A(s, p), 'ln', 1, 64);
+      c.text(14, 31, 'idéal (linéaire)', { class: 'tx3 b' });
+      c.text(60.5, A(0.05, 64) + 1.5, '5 %', { class: 'tx4 b' }); c.text(60.5, A(0.1, 64) + 1.2, '10 %', { class: 'tx1 b' }); c.text(60.5, A(0.2, 64) + 1.2, '20 %', { class: 'tx2 b' });
+      const nn = Math.min(n, 64), y = A(s, nn);
+      el('circle', { cx: c.X(nn), cy: c.Y(Math.min(y, ymax)), r: 5, class: 'fs2' }, c.svg);
+      amdr.innerHTML = `s = <b>${Math.round(s * 100)} %</b>, n = <b>${n}</b> ⇒ accélération ≤ <b>${fm(A(s, n).toFixed(2))}</b> (efficacité ${fm((100 * A(s, n) / n).toFixed(0))} %) · plafond 1/s = <b>${s > 0 ? fm((1 / s).toFixed(1)) : '∞'}</b>`;
+    }
+    amds.oninput = amdn.oninput = draw; draw();
+  })();
+
+  /* ---- arbre binomial ---- */
+  (function () {
+    const g = document.getElementById('binom'); const n = 8, dx = 76, x0 = 40, ys = [30, 95, 160, 220];
+    const vals = (lvl, i) => lvl === 0 ? 'a' + i : null;
+    for (let L = 0; L <= 3; L++) {
+      const step = 1 << L;
+      for (let i = 0; i < n; i += step) {
+        const x = x0 + i * dx, y = ys[L];
+        const active = L === 0 || i % step === 0;
+        if (!active) continue;
+        el('rect', { x: x - 26, y: y - 14, width: 52, height: 26, rx: 8, class: ['f1', 'f2', 'f3', 'f4'][L] }, g);
+        const t = el('text', { x: x, y: y + 4, 'text-anchor': 'middle', class: 'lt' }, g);
+        t.textContent = L === 0 ? 'a' + i : `Σ ${i}…${i + step - 1}`;
+        if (L > 0) {
+          const half = step / 2;
+          el('line', { x1: x + half * dx - 4, y1: ys[L - 1] + 14, x2: x + 18, y2: y - 14, class: 'a2', 'marker-end': 'url(#ar4)', style: 'stroke-width:1.6' }, g);
+          el('line', { x1: x, y1: ys[L - 1] + 14, x2: x, y2: y - 14, class: 'thin' }, g);
+        }
+      }
+      const lb = el('text', { x: 628, y: ys[L] + 4, 'text-anchor': 'end', class: 'lt' }, g); lb.textContent = L === 0 ? 'valeurs' : 'étape ' + L;
+    }
+  })();
+
+  /* ---- réduction T(n,p) ---- */
+  (function () {
+    const h = document.getElementById('red');
+    function draw() {
+      h.innerHTML = ''; const k = +redn.value, n = Math.pow(2, k), lam = +redl.value;
+      redno.textContent = n; redlo.textContent = lam;
+      const T = p => (n / p - 1) + Math.ceil(Math.log2(p)) * (lam + 1);
+      const pts = []; for (let e = 0; e <= k; e++) pts.push(Math.pow(2, e));
+      const L = v => Math.log10(Math.max(v, 1));
+      const ymax = Math.ceil(L(Math.max(...pts.map(T))) * 2) / 2 + 0.1;
+      const yt = [1, 10, 100, 1000, 10000, 100000].filter(v => L(v) <= ymax).map(v => ({ v: L(v), l: String(v) }));
+      const c = chart(h, { w: 640, h: 260, xmin: 0, xmax: k, ymin: 0, ymax, yticks: yt, xticks: pts.filter((_, i) => i % Math.max(1, Math.ceil(k / 10)) === 0).map(p => ({ v: Math.log2(p), l: String(p) })), xlabel: 'processeurs p (échelle log)', ylabel: 'T(p) en unités de χ (échelle log)' });
+      c.axes();
+      el('path', { d: 'M' + pts.map(p => `${c.X(Math.log2(p))},${c.Y(L(T(p)))}`).join('L'), class: 'a1' }, c.svg);
+      let best = pts[0]; pts.forEach(p => { if (T(p) < T(best)) best = p; el('circle', { cx: c.X(Math.log2(p)), cy: c.Y(L(T(p))), r: 3.5, class: 'fs1' }, c.svg); });
+      el('circle', { cx: c.X(Math.log2(best)), cy: c.Y(L(T(best))), r: 6.5, class: 'fs2' }, c.svg);
+      redr.innerHTML = `séquentiel : <b>${n - 1}</b> · meilleur : p = <b>${best}</b> ⇒ T = <b>${T(best)}</b> (accélération ${fm((n - 1) / T(best)).slice(0, 5)}) · avec p = 8 : T = ${T(8)}`;
+    }
+    redn.oninput = redl.oninput = draw; draw();
+  })();
+
+  /* ---- ordonnancement OpenMP ---- */
+  (function () {
+    const h = document.getElementById('sch'), N = 16, P = 4, colors = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)'];
+    function draw() {
+      h.innerHTML = ''; const [kind, chs] = schs.value.split(','); const chunk = chs ? +chs : 0;
+      const cost = i => schc.value === 'tri' ? i + 1 : 4;
+      const t = Array(P).fill(0), seg = Array.from({ length: P }, () => []);
+      const give = (th, a, b) => { for (let i = a; i < b; i++) { seg[th].push({ i, c: cost(i), t0: t[th] }); t[th] += cost(i); } };
+      if (kind === 'static' && !chunk) { const b = N / P; for (let th = 0; th < P; th++) give(th, th * b, (th + 1) * b); }
+      else if (kind === 'static') { let k = 0; for (let a = 0; a < N; a += chunk, k++) give(k % P, a, Math.min(N, a + chunk)); }
+      else { let a = 0; while (a < N) { const th = t.indexOf(Math.min(...t)); let sz = chunk || 1; if (kind === 'guided') sz = Math.max(1, Math.ceil((N - a) / P)); sz = Math.min(sz, N - a); give(th, a, a + sz); a += sz; } }
+      const total = Math.max(...t), W = 640, H = 200, pl = 70, pr = 20, sx = v => pl + v / total * (W - pl - pr);
+      const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: W }, h);
+      seg.forEach((sg, th) => {
+        const y = 20 + th * 38;
+        const lb = el('text', { x: pl - 10, y: y + 18, 'text-anchor': 'end' }, svg); lb.textContent = 'thread ' + th;
+        sg.forEach(s => {
+          el('rect', { x: sx(s.t0), y, width: Math.max(1, sx(s.t0 + s.c) - sx(s.t0)), height: 26, fill: colors[th], 'fill-opacity': .55, stroke: colors[th] }, svg);
+          if (sx(s.t0 + s.c) - sx(s.t0) > 15) { const tx = el('text', { x: (sx(s.t0) + sx(s.t0 + s.c)) / 2, y: y + 18, 'text-anchor': 'middle', style: 'font-size:11px' }, svg); tx.textContent = s.i; }
+        });
+      });
+      el('line', { x1: sx(total), x2: sx(total), y1: 10, y2: 175, class: 'ln dash' }, svg);
+      const ideal = t.reduce((a, b) => a + b, 0) / P;
+      const tt = el('text', { x: sx(total) - 4, y: 190, 'text-anchor': 'end', class: 'lt' }, svg); tt.textContent = 'fin = ' + total;
+      schr.innerHTML = `durée = <b>${total}</b> · durée idéale (équilibre parfait) = ${fm(ideal.toFixed(1))} · déséquilibre = <b>${fm((100 * (total / ideal - 1)).toFixed(0))} %</b>`;
+    }
+    schs.onchange = schc.onchange = draw; draw();
+  })();
+
+  /* ---- collectives MPI ---- */
+  (function () {
+    const host = document.getElementById('coll'), cols = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)'];
+    function panel(title, before, after) {
+      const div = document.createElement('div'); host.appendChild(div);
+      const W = 270, H = 190, svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: W }, div);
+      const t = el('text', { x: W / 2, y: 16, 'text-anchor': 'middle', class: 'b' }, svg); t.textContent = title;
+      const draw = (x0, data, lbl, solid) => {
+        const l = el('text', { x: x0 + 52, y: 36, 'text-anchor': 'middle', class: 'lt' }, svg); l.textContent = lbl;
+        data.forEach((row, p) => {
+          const y = 46 + p * 32;
+          const pl = el('text', { x: x0 - 4, y: y + 17, 'text-anchor': 'end', class: 'lt' }, svg); pl.textContent = 'P' + p;
+          row.forEach((c, k) => {
+            const r = el('rect', { x: x0 + k * 26, y, width: 24, height: 24, rx: 5, fill: c.c ? cols[c.c.charCodeAt(0) % 4] : 'none', 'fill-opacity': solid ? .6 : .18, stroke: 'var(--sgrid)' }, svg);
+            if (c.t) { const tx = el('text', { x: x0 + k * 26 + 12, y: y + 16, 'text-anchor': 'middle', style: 'font-size:12px;font-weight:700' }, svg); tx.textContent = c.t; }
+          });
+        });
+      };
+      draw(28, before, 'avant', false);
+      el('path', { d: 'M126,100 L150,100', class: 'ln', 'marker-end': 'url(#ar)' }, svg);
+      draw(168, after, 'après', true);
+    };
+    const e = { c: '', t: '' }, A = { c: 'A', t: 'A' }, B = { c: 'B', t: 'B' }, C = { c: 'C', t: 'C' }, Dd = { c: 'D', t: 'D' };
+    panel('Bcast', [[A], [e], [e], [e]], [[A], [A], [A], [A]]);
+    panel('Scatter', [[A, B, C, Dd], [e], [e], [e]], [[A], [B], [C], [Dd]]);
+    panel('Gather', [[A], [B], [C], [Dd]], [[A, B, C, Dd], [e], [e], [e]]);
+    const s = (t, c) => ({ t, c });
+    panel('Reduce (SUM)', [[s('1', 'A')], [s('2', 'B')], [s('3', 'C')], [s('4', 'D')]], [[s('10', 'E')], [e], [e], [e]]);
+    const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+    host.querySelectorAll('svg').forEach((sv, k) => {       /* une pointe de flèche PAR schéma (ids uniques : un id dupliqué est invalide) */
+      const id = 'arp' + k;
+      sv.innerHTML += '<defs><marker id="' + id + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--stext)"/></marker></defs>';
+      sv.querySelectorAll('[marker-end="url(#ar)"]').forEach(p => p.setAttribute('marker-end', 'url(#' + id + ')'));
+    });
+  })();
+});
+</script>
+</body>
+</html>

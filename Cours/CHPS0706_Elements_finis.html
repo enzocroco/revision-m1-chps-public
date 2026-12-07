@@ -1,0 +1,1315 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CHPS0706 — Éléments finis P1</title>
+<script>(function(){if(/[?&]print/.test(location.search))return;var q=/[?&]partie=(cours|td|annales)/.exec(location.search),p=q&&q[1];if(!p){try{p=localStorage.getItem("part:"+location.pathname.split("/").pop())}catch(e){}}document.documentElement.setAttribute("data-part",p==="td"||p==="annales"?p:"cours")})()</script>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<script defer src="assets/katex/katex.min.js"></script>
+<script defer src="assets/katex/contrib/auto-render.min.js"></script>
+<script defer src="assets/app.js"></script>
+<script defer src="assets/xf.js"></script>
+<script defer src="assets/data-0706.js"></script>
+<script defer src="assets/cl0706-demos.js"></script>
+<script defer src="assets/qcm.js"></script>
+<script defer src="assets/extras.js"></script>
+</head>
+<body class="c0706">
+
+<header class="hero"><div class="in">
+  <div class="crumb"><a href="index.html">Tous les cours</a><span class="chip">CHPS0706</span><span>Master 1 CHPS · F. Lefèvre</span></div>
+  <h1>Introduction à la méthode<br>des éléments finis (P1)</h1>
+  <p class="sub">De l'équation de la chaleur au système linéaire $AU=F$ : maillage, formulation variationnelle, fonctions chapeaux, assemblage. De quoi refaire le TD et comprendre l'assemblage.</p>
+  <div class="meta"><span>Maillages &amp; qualité</span><span>Modèle thermique</span><span>Dirichlet · Neumann · Robin</span><span>Formulation variationnelle</span><span>Éléments finis P1</span><span>Quadrature</span><span>Assemblage</span><span>Annales</span></div>
+</div></header>
+
+<div class="layout">
+<nav class="toc" aria-label="Sommaire"></nav>
+<main>
+
+<!-- ============================================ 0 -->
+<section class="chap">
+<h2><span class="num">0</span>Le fil rouge en une page</h2>
+<p class="lead">On veut calculer une température $u(x,y)$ dans une pièce. L'équation aux dérivées partielles est impossible à résoudre à la main sur une géométrie quelconque : on <b>découpe</b> le domaine en triangles, on cherche $u$ <b>affine par morceaux</b>, et tout se ramène à un <b>système linéaire</b>.</p>
+
+<figure class="fig">
+<svg viewBox="0 0 780 150" width="780" role="img" aria-label="Pipeline éléments finis">
+ <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--stext)"/></marker></defs>
+ <g>
+  <rect x="5" y="30" width="135" height="90" rx="12" class="f1"/><text x="72" y="58" text-anchor="middle" class="b">Problème (P)</text><text x="72" y="78" text-anchor="middle" class="lt">EDP + conditions</text><text x="72" y="94" text-anchor="middle" class="lt">de bord</text><text x="72" y="12" text-anchor="middle" class="lt">chap. 2–3</text>
+  <rect x="165" y="30" width="135" height="90" rx="12" class="f4"/><text x="232" y="58" text-anchor="middle" class="b">Formulation</text><text x="232" y="76" text-anchor="middle" class="b">variationnelle</text><text x="232" y="98" text-anchor="middle" class="lt">a(u,v)=L(v)</text><text x="232" y="12" text-anchor="middle" class="lt">× v puis Green</text>
+  <rect x="325" y="30" width="135" height="90" rx="12" class="f2"/><text x="392" y="58" text-anchor="middle" class="b">Galerkin P1</text><text x="392" y="78" text-anchor="middle" class="lt">uₕ = Σ uⱼ ψⱼ</text><text x="392" y="94" text-anchor="middle" class="lt">sur un maillage</text><text x="392" y="12" text-anchor="middle" class="lt">chap. 1 + 3</text>
+  <rect x="485" y="30" width="135" height="90" rx="12" class="f5"/><text x="552" y="58" text-anchor="middle" class="b">Assemblage</text><text x="552" y="78" text-anchor="middle" class="lt">boucle sur triangles</text><text x="552" y="94" text-anchor="middle" class="lt">et arêtes de bord</text><text x="552" y="12" text-anchor="middle" class="lt">matrices élémentaires</text>
+  <rect x="645" y="30" width="130" height="90" rx="12" class="f3"/><text x="710" y="62" text-anchor="middle" class="b">A·U = F</text><text x="710" y="82" text-anchor="middle" class="lt">A creuse, symétrique,</text><text x="710" y="98" text-anchor="middle" class="lt">définie positive</text>
+  <path d="M142,75 L162,75" class="ln" marker-end="url(#ar)"/><path d="M302,75 L322,75" class="ln" marker-end="url(#ar)"/><path d="M462,75 L482,75" class="ln" marker-end="url(#ar)"/><path d="M622,75 L642,75" class="ln" marker-end="url(#ar)"/>
+ </g>
+</svg>
+<figcaption>La chaîne complète. Chaque chapitre du cours en est un maillon.</figcaption></figure>
+</section>
+
+<!-- ============================================ 1 -->
+<section class="chap">
+<h2><span class="num">1</span>Maillages EF-P1 : géométrie, pas, qualité</h2>
+
+<div class="def"><div class="lbl">Maillage</div>
+Soit $\Omega\subset\mathbb R^d$ ($d=1,2,3$) ouvert borné. Un <b>maillage</b> $\mathcal T_h$ est une partition de $\Omega$ en un nombre fini d'éléments $K_l$ <b>convexes</b> (segments 1D, triangles/quadrangles 2D, tétraèdres/hexaèdres 3D) tels que :
+<ul>
+<li>$\overline\Omega=\bigcup_{K_l\in\mathcal T_h}K_l$ (ils recouvrent tout) ;</li>
+<li>chaque $K_l$ est d'intérieur non vide (pas de triangle dégénéré : 3 sommets alignés en 2D) ;</li>
+<li>l'intersection de deux éléments distincts est <b>soit vide, soit un sommet, soit une arête</b> (une face en 3D) <b>entière</b>.</li>
+</ul>
+Si les éléments sont des triangles (2D) / tétraèdres (3D), on parle de <b>triangulation</b>.</div>
+
+<figure class="fig">
+<svg viewBox="0 0 640 200" width="640" role="img" aria-label="Maillage conforme et non conforme">
+ <g transform="translate(20,20)">
+  <polygon points="0,150 90,150 45,70" class="f3"/><polygon points="90,150 180,150 135,70" class="f3"/><polygon points="45,70 135,70 90,150" class="f3"/><polygon points="45,70 135,70 90,0" class="f3"/>
+  <circle cx="90" cy="150" r="4" class="fs3"/><circle cx="45" cy="70" r="4" class="fs3"/><circle cx="135" cy="70" r="4" class="fs3"/>
+  <text x="90" y="182" text-anchor="middle" class="b tx3">✔ conforme</text></g>
+ <g transform="translate(330,20)">
+  <polygon points="0,150 150,150 75,70" class="f2"/><polygon points="150,150 250,150 200,70" class="f2"/><polygon points="75,70 200,70 140,0" class="f2"/><polygon points="150,150 200,70 75,70" class="f2"/>
+  <circle cx="140" cy="150" r="5" class="fs2"/>
+  <text x="140" y="132" text-anchor="middle" class="lt">nœud pendant</text>
+  <text x="125" y="182" text-anchor="middle" class="b tx2">✘ non conforme</text></g>
+</svg>
+<figcaption>À gauche, deux triangles voisins partagent une arête <i>entière</i>. À droite, un sommet tombe au milieu d'une arête voisine : interdit (les fonctions chapeaux ne seraient plus continues).</figcaption></figure>
+
+<h3>Pas et qualité d'un triangle</h3>
+<div class="def"><div class="lbl">Définitions (2D)</div>
+Triangle $T=(S_1,S_2,S_3)$ d'arêtes $a_i=[S_iS_{i+1}]$ ($S_4=S_1$) et de longueurs $L_i$.
+<ul>
+<li><b>Pas</b> du triangle : $h_T=\max_i L_i$ (plus grande arête). Pas du maillage : $h=\max_T h_T$.</li>
+<li><b>Qualité</b> : $\displaystyle Q_T=\frac{\sqrt3}{6}\,\frac{h_T}{r_T}$ où $r_T$ = rayon du cercle <b>inscrit</b>. Qualité du maillage : $Q_{\mathcal T_h}=\max_T Q_T$.</li>
+</ul></div>
+
+<div class="xf" data-x="qualite"></div>
+<div class="grid2">
+<figure class="fig" style="margin:.6em 0"><svg viewBox="0 0 290 215" width="290" role="img" aria-label="Triangle, cercle inscrit">
+ <polygon points="40,185 250,185 110,55" class="f1"/>
+ <circle cx="123.3" cy="135.2" r="49.7" class="a2 dash" style="fill:none"/>
+ <circle cx="123.3" cy="135.2" r="3.5" class="fs2"/>
+ <text x="123" y="130" text-anchor="middle" class="tx2 b">r</text>
+ <text x="145" y="205" text-anchor="middle" class="b">L₁</text><text x="195" y="112" class="b">L₂</text><text x="52" y="112" class="b">L₃</text>
+ <text x="26" y="195" class="tx1 b">S₁</text><text x="252" y="198" class="tx1 b">S₂</text><text x="105" y="48" class="tx1 b">S₃</text>
+</svg><figcaption>$h_T=\max L_i$ ; $r_T$ = cercle inscrit (orange).</figcaption></figure>
+<div>
+<div class="key"><div class="lbl">Lecture de $Q_T$</div>
+<ul style="margin:0">
+<li>Triangle <b>équilatéral</b> : $Q_T=1$ (le minimum possible).</li>
+<li>Plus $Q_T$ est <b>grand</b>, plus le triangle est <b>aplati</b> (mauvais : erreurs numériques).</li>
+<li>$Q_T$ ne dépend que de la <b>forme</b>, pas de la taille.</li>
+</ul></div>
+<div class="tw" style="margin:.6em 0"><table>
+<tr><th>Triangle</th><th class="c">$Q_T$</th></tr>
+<tr><td>équilatéral</td><td class="c">1</td></tr>
+<tr><td>rectangle isocèle</td><td class="c">$\frac{\sqrt3(1+\sqrt2)}{3}\approx1{,}394$</td></tr>
+<tr><td>très aplati</td><td class="c">→ ∞</td></tr>
+</table></div></div>
+</div>
+
+<h3>Formules à savoir démontrer (TD 1, exercice 1)</h3>
+<div class="thm"><div class="lbl">Les formules utiles</div>
+$$\mathrm{mes}(T)=\tfrac12\big|(x_2-x_1)(y_3-y_1)-(y_2-y_1)(x_3-x_1)\big|\qquad r_T=\frac{\mathrm{mes}(T)}{d_T}\ \ (d_T=\tfrac12(L_1+L_2+L_3))\qquad R_T=\frac{L_1L_2L_3}{4\,\mathrm{mes}(T)}$$</div>
+<div class="xf" data-x="aire"></div>
+<div class="xf" data-x="rayons"></div>
+<details class="sol"><summary>Démonstrations</summary><div>
+<p><b>1. Aire.</b> L'aire du triangle est la moitié de celle du parallélogramme construit sur $\vec{S_1S_2}=(x_2-x_1,y_2-y_1)$ et $\vec{S_1S_3}=(x_3-x_1,y_3-y_1)$, c'est-à-dire la moitié de la valeur absolue du déterminant $\begin{vmatrix}x_2-x_1&x_3-x_1\\y_2-y_1&y_3-y_1\end{vmatrix}$. ✔</p>
+<p><b>2. Centre du cercle circonscrit</b> $C=(x_C,y_C)$ : il est équidistant des sommets, $|CS_3|^2=|CS_1|^2$ et $|CS_3|^2=|CS_2|^2$. En développant $(x_C-x_3)^2+(y_C-y_3)^2=(x_C-x_1)^2+(y_C-y_1)^2$, les termes en $x_C^2,y_C^2$ disparaissent : $2x_C(x_3-x_1)+2y_C(y_3-y_1)=(x_3^2+y_3^2)-(x_1^2+y_1^2)$. Idem avec $S_2$. C'est exactement le système $\begin{pmatrix}x_3-x_1&y_3-y_1\\x_3-x_2&y_3-y_2\end{pmatrix}\binom{x_C}{y_C}=\frac12\binom{(x_3^2+y_3^2)-(x_1^2+y_1^2)}{(x_3^2+y_3^2)-(x_2^2+y_2^2)}$. ✔</p>
+<p><b>3. Rayon circonscrit.</b> Loi des sinus : $L_1=2R\sin\widehat{S_3}$ ; et l'aire vaut $\frac12L_2L_3\sin\widehat{S_3}$ (angle en $S_3$ entre $L_2$ et $L_3$). Donc $\mathrm{mes}(T)=\frac12L_2L_3\cdot\frac{L_1}{2R}=\frac{L_1L_2L_3}{4R}$ ⇒ $R=\frac{L_1L_2L_3}{4\,\mathrm{mes}(T)}$. ✔</p>
+<p><b>4. Rayon inscrit.</b> Le centre $I$ du cercle inscrit est à distance $r$ des trois côtés. On découpe $T$ en trois triangles $IS_iS_{i+1}$ de base $L_i$ et de hauteur $r$ : $\mathrm{mes}(T)=\frac12r(L_1+L_2+L_3)=r\,d_T$ ⇒ $r_T=\mathrm{mes}(T)/d_T$. ✔</p>
+<p><b>5. Équilatéral.</b> Côté $L$ : $\mathrm{mes}=\frac{\sqrt3}{4}L^2$, $d_T=\frac{3L}2$, donc $r_T=\frac{\sqrt3L^2/4}{3L/2}=\frac{\sqrt3}{6}L$, $h_T=L$ et $Q_T=\frac{\sqrt3}{6}\cdot\frac{L}{\sqrt3L/6}=1$. ✔</p>
+</div></details>
+
+<h3>Structure de données d'un maillage (fichier <code>.msh</code> de FreeFem++)</h3>
+<div class="tw"><table>
+<tr><th>Variable</th><th>Contenu</th><th>Taille</th></tr>
+<tr><td><code>nbn</code>, <code>nbe</code>, <code>nba</code></td><td>nb de nœuds (sommets), d'éléments (triangles), d'arêtes de frontière</td><td>3 entiers</td></tr>
+<tr><td><code>coord</code></td><td>coordonnées $(x,y)$ de chaque sommet, en numérotation <b>globale</b></td><td>$nbn\times2$ réels</td></tr>
+<tr><td><code>tri</code></td><td>pour chaque triangle, les <b>indices globaux</b> de ses 3 sommets</td><td>$nbe\times3$ entiers</td></tr>
+<tr><td><code>arete</code></td><td>pour chaque arête de <b>frontière</b>, les indices de ses 2 sommets</td><td>$nba\times2$ entiers</td></tr>
+<tr><td><code>ref_noeud</code>, <code>ref_tri</code>, <code>ref_arete</code></td><td>étiquettes (références) : sous-domaines, parties du bord (pour appliquer des conditions différentes)</td><td>$nbn$, $nbe$, $nba$</td></tr>
+</table></div>
+<p><b>Numérotation locale / globale :</b> <code>tri(t,i)</code> (avec $i=1,2,3$) donne le numéro <i>global</i> du $i$-ième sommet du triangle $t$. C'est la clé de l'assemblage.</p>
+
+<h3>Exemple traité : le maillage de la Figure 1 du TD</h3>
+<figure class="fig">
+<svg viewBox="0 0 520 260" width="520" role="img" aria-label="Maillage du TD">
+ <g id="tdmesh" transform="translate(60,30)"></g>
+</svg>
+<figcaption>Maillage du TD 1 : 10 nœuds (chiffres noirs), 8 triangles (chiffres colorés), 10 arêtes de bord (traits épais). Les coordonnées sont déduites de la figure (pas de 1).</figcaption></figure>
+
+<div>
+<div class="tw"><table>
+<tr><th class="c">nœud</th><th class="c">1</th><th class="c">2</th><th class="c">3</th><th class="c">4</th><th class="c">5</th><th class="c">6</th><th class="c">7</th><th class="c">8</th><th class="c">9</th><th class="c">10</th></tr>
+<tr><td class="c"><b>x</b></td><td class="c">0</td><td class="c">0</td><td class="c">0</td><td class="c">1</td><td class="c">1</td><td class="c">1</td><td class="c">2</td><td class="c">3</td><td class="c">2</td><td class="c">2</td></tr>
+<tr><td class="c"><b>y</b></td><td class="c">0</td><td class="c">1</td><td class="c">2</td><td class="c">0</td><td class="c">1</td><td class="c">2</td><td class="c">0</td><td class="c">1</td><td class="c">2</td><td class="c">1</td></tr>
+</table></div>
+<div class="tw"><table>
+<tr><th class="c">tri</th><th class="c">sommets</th><th class="c">tri</th><th class="c">sommets</th></tr>
+<tr><td class="c">1</td><td class="c">(10, 8, 9)</td><td class="c">5</td><td class="c">(2, 6, 3)</td></tr>
+<tr><td class="c">2</td><td class="c">(10, 7, 8)</td><td class="c">6</td><td class="c">(2, 5, 6)</td></tr>
+<tr><td class="c">3</td><td class="c">(5, 10, 9)</td><td class="c">7</td><td class="c">(2, 4, 5)</td></tr>
+<tr><td class="c">4</td><td class="c">(5, 9, 6)</td><td class="c">8</td><td class="c">(1, 4, 2)</td></tr>
+</table></div>
+</div>
+<div class="ex"><div class="lbl">Réponses à l'exercice 2</div>
+<ol>
+<li><b>Structure <code>tri</code></b> : le tableau $8\times3$ ci-dessus (chaque ligne = un triangle, indices globaux ; l'ordre des sommets dans une ligne est une convention, anti-horaire ici).</li>
+<li><b><code>coord</code></b> est de dimension $nbn\times2=\mathbf{10\times2}$.</li>
+<li><b>Fichier <code>.msh</code></b> : ligne d'en-tête <code>10 8 10</code> ; 10 lignes de coordonnées (+ réf.) ; 8 lignes de triangles (+ réf.) ; 10 lignes d'arêtes de frontière (+ réf.) : $\{1,4\},\{4,5\},\{5,10\},\{10,7\},\{7,8\},\{8,9\},\{9,6\},\{6,3\},\{3,2\},\{2,1\}$. On vérifie la cohérence : $3\,nbe=24=2\times7\ \text{(arêtes intérieures)}+10\ \text{(arêtes de bord)}$ et la formule d'Euler $nbn-E+nbe=10-17+8=1$.</li>
+<li><b>Qualité</b> : tous les triangles sont rectangles isocèles de côté 1 (hypoténuse $\sqrt2$) : $h_T=\sqrt2$, $\mathrm{mes}=\frac12$, $d_T=\frac{2+\sqrt2}2$, $r_T=\frac1{2+\sqrt2}\approx0{,}293$. Donc $Q_T=\frac{\sqrt3}6\cdot\sqrt2(2+\sqrt2)=\frac{\sqrt3(1+\sqrt2)}{3}\approx\mathbf{1{,}394}$ pour tous les $T$, d'où $Q=\max Q_T\approx1{,}394$.</li>
+</ol>
+<p style="font-size:14px;margin-bottom:0"><i>Remarque : numérotation lue sur le dessin du TD (nœuds 1–10, triangles 1–8). Si ton corrigé diffère d'une permutation, la méthode reste identique.</i></p></div>
+</section>
+
+<!-- ============================================ 2 -->
+<section class="chap">
+<h2><span class="num">2</span>Modélisation du transfert thermique</h2>
+
+<h3>Notations</h3>
+<div class="tw"><table>
+<tr><th>Objet</th><th>Définition</th></tr>
+<tr><td>Variables</td><td>temps $t\in[0,T]$, position $X=(x_1,\dots,x_d)^T$</td></tr>
+<tr><td>Géométrie</td><td>domaine ouvert $\Omega$, bord $\Gamma=\partial\Omega$, $\overline\Omega=\Omega\cup\Gamma$</td></tr>
+<tr><td>Gradient d'un scalaire</td><td>$\nabla u=\big(\frac{\partial u}{\partial x_1},\dots,\frac{\partial u}{\partial x_d}\big)^T$ (vecteur)</td></tr>
+<tr><td>Divergence d'un champ</td><td>$\mathrm{div}(\vec v)=\sum_i\frac{\partial v_i}{\partial x_i}$ (scalaire)</td></tr>
+<tr><td>Laplacien</td><td>$\Delta u=\mathrm{div}(\nabla u)=\sum_i\frac{\partial^2u}{\partial x_i^2}$</td></tr>
+</table></div>
+
+<h3>Équation de la chaleur</h3>
+<div class="def"><div class="lbl">Données et inconnues</div>
+<b>Données :</b> $f(X)$ source de chaleur ($f\ge0$) ou de froid ($f\le0$) ; $\kappa(X)$ conductivité thermique du matériau. <b>Inconnues :</b> la température $u(X)$ (en K) et le flux $\vec q=-\kappa\nabla u$ (<b>loi de Fourier</b> : la chaleur va du chaud vers le froid).
+$$\rho c_p\frac{\partial u}{\partial t}-\mathrm{div}(\kappa\nabla u)=f\qquad\xrightarrow{\ \text{stationnaire}\ }\qquad -\mathrm{div}(\kappa\nabla u)=f\ \text{ dans }\Omega .$$
+Stationnaire = on a atteint l'équilibre : plus de variation en temps, le terme $\rho c_p\,\partial_t u$ disparaît.</div>
+
+<div class="xf" data-x="chaleur"></div>
+<h3>Le modèle de la « tranchette » (mur infini)</h3>
+<p>Paroi homogène d'épaisseur $e$ (selon $x$), infiniment haute et large : tout ne dépend que de $x$. Température intérieure $u_I$ en $x=0$, extérieure $u_E$ en $x=e$. La paroi est inerte ($f=0$) et $\kappa$ est constant :</p>
+$$-\kappa\,u''(x)=0\ \Longleftrightarrow\ u''(x)=0\quad\Rightarrow\quad u(x)=\frac{u_E-u_I}{e}\,x+u_I\ \ (\text{profil linéaire}).$$
+<div class="xf" data-x="profil"></div>
+<figure class="fig">
+<svg viewBox="0 0 780 230" width="780" role="img" aria-label="Mur et profil de température">
+ <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--s2)"/></marker></defs>
+ <rect x="215" y="30" width="110" height="140" class="f5"/>
+ <text x="252" y="128" text-anchor="middle" class="b">paroi</text><text x="252" y="146" text-anchor="middle" class="lt">κ, e</text><text x="296" y="66" text-anchor="middle" class="lt">f = 0</text>
+ <text x="150" y="105" text-anchor="middle" class="b tx2">intérieur</text><text x="150" y="124" text-anchor="middle" class="tx2">u_I (chaud)</text>
+ <text x="395" y="105" text-anchor="middle" class="b tx1">extérieur</text><text x="395" y="124" text-anchor="middle" class="tx1">u_E (froid)</text>
+ <path d="M185,150 L225,150" class="a2" marker-end="url(#ar2)" style="stroke-width:3"/><text x="205" y="170" text-anchor="middle" class="tx2">flux q</text>
+ <path d="M215,200 L325,200" class="ln"/><text x="215" y="218" class="lt">x=0</text><text x="313" y="218" class="lt">x=e</text>
+ <line x1="215" y1="40" x2="325" y2="150" class="a4" style="stroke-width:3"/><text x="345" y="150" class="tx4 b">u(x) linéaire</text>
+ <text x="215" y="25" text-anchor="middle" class="tx2 b">u_I</text><text x="332" y="164" class="tx1 b">u_E</text>
+ <text x="470" y="60" class="lt">Fourier :</text><text x="470" y="80" class="mono" style="font-size:13px">q = −κ u′ = (κ/e)(u_I − u_E)</text>
+ <text x="470" y="108" class="lt">Robin :</text><text x="470" y="128" class="mono" style="font-size:13px">−κ ∂u/∂n = α (u − u_E)</text>
+ <text x="470" y="156" class="lt">avec α = κ/e = 1/R</text>
+</svg>
+<figcaption>Le flux est constant à travers la paroi ; la chute de température $u_I-u_E$ est « payée » par la résistance $R=e/\kappa$.</figcaption></figure>
+
+<div class="thm"><div class="lbl">Condition de Fourier–Robin</div>
+Le flux sortant en $x=0$ est $q=-\kappa u'(0)=\dfrac\kappa e\,[u(0)-u_E]$. On pose
+$$\alpha=\frac\kappa e=\frac1R\ \ (\text{facteur de transfert}),\qquad R=\frac e\kappa\ \ (\text{résistance thermique}),$$
+$$\boxed{-\kappa\frac{\partial u}{\partial\vec n}=\alpha\,(u-u_E)}$$
+<b>Idée :</b> on n'a plus besoin de mailler la paroi ! On remplace « ce qu'il y a derrière le bord » par cette condition sur le bord.</div>
+
+<div class="xf" data-x="robin"></div>
+<h3>Cas limites : Robin, Neumann, Dirichlet</h3>
+<div class="tw"><table>
+<tr><th>Épaisseur $e$</th><th>$\alpha=\kappa/e$</th><th>Condition obtenue</th><th>Nom</th><th>Interprétation</th></tr>
+<tr><td>$e\to+\infty$</td><td>$\alpha\to0^+$</td><td>$-\kappa\dfrac{\partial u}{\partial n}=0$</td><td><b>Neumann</b> homogène</td><td>isolant parfait : aucun flux</td></tr>
+<tr><td>$e\to0^+$</td><td>$\alpha\to+\infty$</td><td>$u=u_E$</td><td><b>Dirichlet</b></td><td>pas d'obstacle : le bord prend la température extérieure</td></tr>
+</table></div>
+<p>Pour le cas 2 on réécrit : $(u-u_E)=-\dfrac\kappa\alpha\dfrac{\partial u}{\partial n}\xrightarrow{\alpha\to\infty}0$. <b>Conséquence pratique (TP) :</b> pour imposer $u=u_E$ on met simplement un $\alpha$ énorme (ex. $10^8$).</p>
+<div class="box key"><div class="lbl">Pour aller au fond des trois conditions</div>Ce tableau n'est qu'un aperçu. Le chapitre suivant (<b>2b · Dirichlet, Neumann, Robin</b>) reprend tout depuis zéro : la normale et le signe du flux, ce que chaque condition dit physiquement, <b>d'où vient</b> chaque terme de la formulation variationnelle, comment chacune entre dans la matrice, trois façons d'imposer Dirichlet, un terrain de jeu 1D, 6 exercices corrigés, et une partie <b>rédigée</b> (récit, 15 questions de cours avec réponses en phrases, entraînement à l'oral).</div>
+
+<h3>Analyse dimensionnelle (vérifier ses formules)</h3>
+<div class="tw"><table>
+<tr><th>Grandeur</th><th>Unité SI</th></tr>
+<tr><td>Conductivité $\kappa$</td><td>W·m⁻¹·K⁻¹</td></tr>
+<tr><td>Épaisseur $e$</td><td>m</td></tr>
+<tr><td>Résistance $R=e/\kappa$</td><td>W⁻¹·m²·K</td></tr>
+<tr><td>Facteur de transfert $\alpha=1/R$</td><td>W·m⁻²·K⁻¹</td></tr>
+<tr><td>Flux $q=-\kappa\,u'$ $=\alpha\,[u-u_E]$</td><td>W·m⁻² : <b>densité surfacique de puissance</b></td></tr>
+<tr><td>Source $f=-\kappa\,u''$</td><td>W·m⁻³ : <b>densité volumique de puissance</b></td></tr>
+</table></div>
+<div class="ex"><div class="lbl">Application numérique</div>
+Mur de béton $e=0{,}20$ m, $\kappa=1$ W·m⁻¹·K⁻¹ : $R=0{,}2$ m²·K/W, $\alpha=5$ W·m⁻²·K⁻¹. Avec $u_I-u_E=20$ K : $q=\alpha\,\Delta u=100$ W/m². En doublant l'épaisseur, $R=0{,}4$ et $q=50$ W/m² (flux divisé par 2).</div>
+</section>
+
+<!--CL-START-->
+<section class="chap" id="cl">
+<h2><span class="num">2b</span>Dirichlet, Neumann, Robin : les conditions aux limites, à fond</h2>
+<p class="lead">C'est <b>le</b> passage du cours qui revient à chaque DS : savoir <b>ce que dit</b> chaque condition au bord, <b>d'où elle vient</b>, <b>où elle entre</b> dans la formulation variationnelle et dans la matrice, et savoir <b>l'écrire toi-même</b>. On part du plus simple (une barre, une seule variable) et on monte vers le cas 2D du TP. Les mêmes idées servent partout : une fois comprises sur la barre, rien de nouveau n'apparaît en 2D. Le chapitre se termine par une partie <b>rédigée</b> (le récit en deux minutes, 15 questions de cours avec réponses en phrases, un outil d'entraînement à l'oral) pour que tu saches aussi <b>expliquer</b> tout cela avec tes mots.</p>
+
+<div class="box key"><div class="lbl">La carte en trois lignes</div>
+<b>Dirichlet</b> : on impose la <b>valeur</b> de $u$ au bord. <b>Neumann</b> : on impose le <b>flux</b> (la dérivée normale) au bord. <b>Robin</b> : on impose une <b>relation entre les deux</b> : le flux est proportionnel à l'écart avec l'extérieur. Dirichlet change l'<i>espace</i> où l'on cherche $u$ ; Neumann et Robin changent seulement les <i>formules</i> $a$ et $L$ (elles « entrent toutes seules »).</div>
+
+<!-- ------------------------------------------------------------------ -->
+<h3 id="sec-cl-pourquoi">Pourquoi une équation ne suffit pas</h3>
+<p>Prends l'équation la plus simple : $-u''(x)=0$ sur $]0,L[$. Ses solutions sont <b>toutes les droites</b> $u(x)=Ax+B$ : deux constantes libres. Imposer <i>une</i> seule condition (par exemple $u(0)=20$) laisse encore une infinité de droites. Il en faut <b>deux</b> : une par bout. C'est la règle générale :</p>
+<div class="box def"><div class="lbl">Règle d'or</div>En <b>chaque point du bord</b>, on donne <b>une et une seule</b> condition. Le bord $\Gamma=\partial\Omega$ se découpe en trois morceaux disjoints :
+$$\Gamma=\Gamma_D\ \cup\ \Gamma_N\ \cup\ \Gamma_R\qquad\begin{cases}\Gamma_D:&\text{Dirichlet (on impose } u)\\ \Gamma_N:&\text{Neumann (on impose le flux)}\\ \Gamma_R:&\text{Robin / Fourier (échange avec l'extérieur)}\end{cases}$$
+Dans le cours, on a écrit $\Gamma_F$ pour $\Gamma_R$ (F comme Fourier) ; ce sont les mêmes lettres, et $\Gamma_D$ était laissé implicite (on le fabriquait avec un $\alpha$ énorme).</div>
+<p><b>L'idée physique.</b> L'équation $-\mathrm{div}(\kappa\nabla u)=f$ décrit ce qui se passe <i>à l'intérieur</i> (la chaleur se diffuse, des sources en produisent). Elle ne dit rien de ce qui se passe <i>à la frontière</i> : la pièce est-elle posée contre un radiateur ? contre un mur isolé ? contre l'air extérieur ? Les conditions aux limites décrivent ce <b>contact avec le monde</b>. Changer seulement la condition au bord change complètement la solution.</p>
+
+<!-- ------------------------------------------------------------------ -->
+<h3 id="sec-cl-normale">La normale sortante et le flux sortant</h3>
+<p>Deux objets reviennent dans toutes les conditions. Il faut les maîtriser <b>avant tout le reste</b>, surtout leurs signes.</p>
+<div class="box def"><div class="lbl">Normale sortante et dérivée normale</div>
+$\vec n$ est le vecteur <b>unitaire</b>, <b>perpendiculaire</b> au bord, qui <b>pointe vers l'extérieur</b> de $\Omega$. La <b>dérivée normale</b> est
+$$\partial_nu=\nabla u\cdot\vec n\qquad(\text{de combien }u\text{ varie quand on traverse le bord vers l'extérieur}).$$</div>
+<figure class="fig">
+<svg viewBox="0 0 700 270" width="700" role="img" aria-label="Domaine avec ses trois morceaux de bord et les normales sortantes">
+ <defs><marker id="arcl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--stext)"/></marker></defs>
+ <rect x="190" y="70" width="260" height="130" class="f5" stroke="none"/>
+ <text x="320" y="140" text-anchor="middle" class="b" style="font-size:22px">Ω</text><text x="320" y="160" text-anchor="middle" class="lt">−div(κ∇u) = f</text>
+ <line x1="190" y1="70" x2="190" y2="200" class="a1" style="stroke-width:7"/>
+ <line x1="190" y1="70" x2="450" y2="70" class="a3 dash" style="stroke-width:7"/><line x1="190" y1="200" x2="450" y2="200" class="a3 dash" style="stroke-width:7"/>
+ <line x1="450" y1="70" x2="450" y2="200" class="a2" style="stroke-width:7"/>
+ <path d="M190,135 L140,135" class="ln" marker-end="url(#arcl)"/><text x="160" y="154" class="b">n</text>
+ <path d="M320,70 L320,34" class="ln" marker-end="url(#arcl)"/><text x="330" y="52" class="b">n</text>
+ <path d="M320,200 L320,236" class="ln" marker-end="url(#arcl)"/><text x="330" y="226" class="b">n</text>
+ <path d="M450,135 L500,135" class="ln" marker-end="url(#arcl)"/><text x="470" y="154" class="b">n</text>
+ <text x="85" y="104" text-anchor="middle" class="b tx1">Γ_D</text><text x="85" y="122" text-anchor="middle" class="tx1">u = u_D</text>
+ <text x="345" y="26" class="b tx3">Γ_N : −κ ∂ₙu = g</text><text x="345" y="252" class="b tx3">Γ_N (aussi)</text>
+ <text x="585" y="104" text-anchor="middle" class="b tx2">Γ_R</text><text x="585" y="122" text-anchor="middle" class="tx2">−κ ∂ₙu = α (u − u_E)</text>
+</svg>
+<figcaption>Un domaine, trois morceaux de bord, trois conditions. Les flèches $\vec n$ pointent <b>vers l'extérieur</b> : à gauche $\vec n=(-1,0)$, à droite $(+1,0)$, en haut $(0,+1)$, en bas $(0,-1)$.</figcaption></figure>
+<div class="tw"><table>
+<tr><th>Côté du rectangle $[0,4]\times[0,2]$ (celui du TP)</th><th>$\vec n$</th><th>$\partial_nu=\nabla u\cdot\vec n$</th></tr>
+<tr><td>gauche $x=0$</td><td>$(-1,0)$</td><td>$-\partial_xu$</td></tr>
+<tr><td>droite $x=4$</td><td>$(+1,0)$</td><td>$+\partial_xu$</td></tr>
+<tr><td>bas $y=0$</td><td>$(0,-1)$</td><td>$-\partial_yu$</td></tr>
+<tr><td>haut $y=2$</td><td>$(0,+1)$</td><td>$+\partial_yu$</td></tr>
+</table></div>
+<p><b>En 1D</b> (la barre $]0,L[$) il n'y a que deux « côtés » : $\vec n=-1$ en $x=0$ et $\vec n=+1$ en $x=L$, donc
+$$\partial_nu(0)=-u'(0),\qquad\partial_nu(L)=+u'(L).$$</p>
+<div class="box def"><div class="lbl">Le flux sortant</div>
+La loi de Fourier dit que la chaleur circule du chaud vers le froid : $\vec q=-\kappa\nabla u$ (en W/m²). La chaleur qui <b>sort</b> de $\Omega$ par le bord, par seconde et par m², est donc
+$$\boxed{\vec q\cdot\vec n=-\kappa\,\nabla u\cdot\vec n=-\kappa\,\partial_nu}\qquad(\text{positif}=\text{la chaleur sort ; négatif}=\text{elle entre}).$$
+<b>C'est cette quantité $-\kappa\partial_nu$ que les conditions de Neumann et de Robin imposent.</b></div>
+<div class="xf" data-x="cl-normale"></div>
+<div class="box warn"><div class="lbl">Piège n°1 : le signe de la normale en $x=0$</div>
+La normale sortante en $x=0$ est $-1$ (elle pointe vers la gauche, hors de la barre). Donc le flux sortant en $x=0$ vaut $-\kappa\cdot(-u'(0))=+\kappa u'(0)$, et <b>pas</b> $-\kappa u'(0)$. Exemple du mur de l'exercice 4 : $u(x)=20-100x$, $\kappa=0{,}5$. En $x=e$ : flux sortant $=-\kappa u'(e)=+50$ W/m² (la chaleur sort vers l'extérieur). En $x=0$ : flux sortant $=\kappa u'(0)=-50$ W/m² : <i>négatif</i>, car la chaleur <b>entre</b> dans le mur par ce côté. Le même flux physique (50 W/m² qui traverse le mur de gauche à droite) a donc deux signes selon le bout : c'est le travail de $\vec n$.</div>
+
+<!-- ------------------------------------------------------------------ -->
+<h3 id="sec-cl-dirichlet">Dirichlet : on impose la valeur</h3>
+<div class="box def"><div class="lbl">Condition de Dirichlet</div>
+$$u=u_D\ \ \text{sur }\Gamma_D\qquad(u_D\text{ donnée : un nombre ou une fonction}).$$
+Si $u_D=0$ on parle de Dirichlet <b>homogène</b>.</div>
+<p><b>Sens physique.</b> Le bord est <i>maintenu</i> à une température connue : au contact d'un thermostat, d'un radiateur réglé à $60\,°$C, de glace fondante ($0\,°$C), d'un grand volume d'eau… ou d'un mur si mince qu'il n'oppose aucune résistance (c'est le cas limite $\alpha\to\infty$ de Robin, voir plus bas).</p>
+<p><b>Ce qu'on ne sait pas.</b> On connaît la <i>valeur</i> $u$ au bord, mais <b>pas</b> le flux $-\kappa\partial_nu$ qui y passe : c'est un <b>résultat</b> du calcul (on le récupère après coup, voir « Dans le code »). Retiens ce balancement : <b>valeur fixée ⇒ pente (flux) libre</b>.</p>
+<h4>Condition « essentielle » : elle change l'espace</h4>
+<p>On a vu que la formulation variationnelle s'obtient en multipliant par une fonction test $v$ et en intégrant par parties. Il reste un <b>terme de bord</b> $-\int_{\partial\Omega}\kappa\,\partial_nu\;v\,dS$. Sur $\Gamma_D$, le flux $\kappa\partial_nu$ est <b>inconnu</b> : on ne peut pas le remplacer par une donnée. L'astuce est de <b>choisir les fonctions test</b> pour qu'il disparaisse : on exige
+$$v=0\ \text{sur }\Gamma_D,\qquad\text{donc}\qquad\int_{\Gamma_D}\kappa\,\partial_nu\;v\,dS=0 .$$
+On obtient deux espaces, à ne pas confondre :
+$$V_g=\{v\in H^1(\Omega):\ v=u_D\text{ sur }\Gamma_D\}\ \ (\text{où vit l'inconnue }u),\qquad V_0=\{v\in H^1(\Omega):\ v=0\text{ sur }\Gamma_D\}\ \ (\text{les fonctions test}).$$
+On l'appelle condition <b>essentielle</b> parce qu'elle est <i>imposée à la main</i> dans l'espace de recherche : elle n'apparaît pas toute seule dans $a$ et $L$.</p>
+<div class="xf" data-x="cl-dirichlet"></div>
+<div class="box key"><div class="lbl">Dirichlet non homogène : le relèvement</div>
+Si $u_D\ne0$, $V_g$ n'est pas un espace vectoriel (la somme de deux fonctions valant $u_D$ vaut $2u_D$). On choisit <i>une</i> fonction $u_0$ quelconque qui vaut $u_D$ sur $\Gamma_D$ (le « relèvement »), on écrit $u=u_0+\tilde u$ avec $\tilde u\in V_0$, et on résout pour $\tilde u$ :
+$$a(\tilde u,v)=L(v)-a(u_0,v)\qquad\forall v\in V_0 .$$
+En discret, $u_0$ est le vecteur $U_D$ des valeurs imposées aux nœuds, et le terme $-a(u_0,v)$ est exactement le $-\mathbb K_{\ell D}U_D$ de l'<b>élimination</b> (plus bas). Une valeur imposée non nulle ne disparaît pas : elle <b>passe au second membre</b>.</div>
+
+<!-- ------------------------------------------------------------------ -->
+<h3 id="sec-cl-neumann">Neumann : on impose le flux</h3>
+<div class="box def"><div class="lbl">Condition de Neumann</div>
+$$-\kappa\,\partial_nu=g\ \ \text{sur }\Gamma_N\qquad(g=\text{flux sortant imposé, en W/m}^2).$$
+<b>Homogène</b> si $g=0$ : le flux sortant est nul.</div>
+<p><b>Sens physique.</b> On connaît ce qui <i>traverse</i> le bord, pas la température qu'il prend.</p>
+<ul>
+<li>$g=0$ : bord <b>isolé</b> (adiabatique) : aucune chaleur ne passe. C'est le « mur parfaitement isolant ».</li>
+<li>$g>0$ : on <b>retire</b> de la chaleur à $g$ W/m² (un refroidissement imposé).</li>
+<li>$g<0$ : on <b>injecte</b> de la chaleur à $|g|$ W/m² (un panneau chauffant, le soleil absorbé par une paroi).</li>
+</ul>
+<div class="box key"><div class="lbl">Neumann homogène = plan de symétrie</div>
+Si la solution est <b>symétrique</b> par rapport à un plan (ou une droite), la température ne peut pas « traverser » ce plan en variant : $\nabla u\cdot\vec n=0$. On ne maille alors que <b>la moitié</b> du domaine, et on met <b>Neumann homogène</b> sur la coupure. C'est un gain de temps énorme en pratique. Dans le TP, la solution choisie $u=1+\sin\frac\pi2x+x(x-4)\cos\frac\pi2y$ a $\partial_yu=0$ en $y=0$ et $y=2$ : c'est pour cela qu'elle est <i>compatible</i> avec la condition de Neumann homogène imposée sur ces deux côtés.</div>
+<h4>Condition « naturelle » : elle entre toute seule</h4>
+<p>Cette fois, le terme de bord de Green se calcule : sur $\Gamma_N$, $-\kappa\partial_nu=g$ est <b>donné</b>, donc $-\int_{\Gamma_N}\kappa\,\partial_nu\;v\,dS=+\int_{\Gamma_N}g\,v\,dS$. On <b>n'impose rien sur l'espace</b> : $u$ et $v$ restent libres sur $\Gamma_N$. Le terme passe au second membre :
+$$L(v)\ \ni\ -\int_{\Gamma_N}g\,v\,dS .$$
+On l'appelle condition <b>naturelle</b> : c'est la formulation variationnelle elle-même qui la fabrique. <b>Vérifie le signe</b> : $g>0$ (la chaleur sort) agit comme un <i>puits</i>, donc un terme source négatif ✓ ; $g<0$ (chaleur injectée) agit comme une source positive ✓. Et pour $g=0$ il n'y a <b>rien à faire</b> : c'est pour cela que, dans le code du TP, on <i>saute</i> les arêtes de Neumann homogène.</p>
+<div class="xf" data-x="cl-neumann"></div>
+<div class="box warn"><div class="lbl">Neumann seul : deux problèmes</div>
+<ol style="margin:.3em 0 0">
+<li><b>Condition de compatibilité.</b> Prends $v=1$ : alors $a(u,1)=\int\kappa\nabla u\cdot\nabla1=0$, donc $L(1)=0$, c'est-à-dire $\displaystyle\int_\Omega f\,dX=\int_{\Gamma}g\,dS$ : <b>la chaleur produite doit être égale à la chaleur qui sort</b>. Sinon il n'existe <b>aucune solution</b> (la température monterait indéfiniment : le régime stationnaire n'existe pas).</li>
+<li><b>Unicité à une constante près.</b> Si $u$ convient, $u+c$ aussi : on ajoute une constante, $\partial_nu$ ne change pas. En matrice, $\mathbb K\,\mathbf 1=0$ : $\mathbb K$ est <b>singulière</b> (c'est le test « chaque ligne somme à 0 » du TP). Pour rendre le problème bien posé, il faut au moins <b>un point de Dirichlet ou un morceau de Robin</b>.</li>
+</ol></div>
+
+<!-- ------------------------------------------------------------------ -->
+<h3 id="sec-cl-robin">Robin : un échange avec l'extérieur</h3>
+<div class="box def"><div class="lbl">Condition de Robin (Fourier, ou « de Newton »)</div>
+$$-\kappa\,\partial_nu=\alpha\,(u-u_E)\ \ \text{sur }\Gamma_R\qquad(\alpha\ge0\text{ en W·m}^{-2}\text{·K}^{-1},\ u_E=\text{température extérieure}).$$
+Le flux sortant est <b>proportionnel à l'écart</b> entre la température du bord $u$ et celle de l'extérieur $u_E$.</div>
+<p><b>D'où ça vient (à savoir refaire).</b> On ne veut pas mailler ce qu'il y a derrière le bord. On le remplace par un <i>modèle</i> : dans un mur d'épaisseur $e$ où l'on a $-\kappa u''=0$, le profil est une droite et le flux traversant vaut
+$$q=-\kappa\,u'=\frac\kappa e\,(u_{\text{bord}}-u_E)=\alpha\,(u-u_E),\qquad\alpha=\frac\kappa e=\frac1R .$$
+Le mur disparaît du maillage, il ne reste que son effet sur le bord. Même loi pour l'<b>air</b> qui touche une paroi (convection) : $q=h\,(u_{\text{paroi}}-u_{\text{air}})$, où $h$ est le <i>coefficient d'échange</i>. Plusieurs couches s'additionnent comme des <b>résistances en série</b> :
+$$\alpha=\frac1{R_1+R_2+\cdots}\ ;\quad\text{ex. mur }R=\frac{0{,}25}{0{,}5}=0{,}5\text{ et film d'air }R=\frac1{10}=0{,}1\ \Rightarrow\ \alpha=\frac1{0{,}6}\approx1{,}67\ \text{W·m}^{-2}\text{·K}^{-1}.$$</p>
+<p><b>L'image du ressort.</b> Réécris la condition : $u-u_E=-\dfrac\kappa\alpha\,\partial_nu$. Le bord est <i>accroché</i> à la température extérieure par un <b>ressort de raideur $\alpha$</b> : plus le bord s'éloigne de $u_E$, plus le « ressort » tire (plus de flux). Si le ressort est <b>très raide</b> ($\alpha\to\infty$), le bord ne peut pas s'écarter de $u_E$ : c'est <b>Dirichlet</b>. S'il est <b>très mou</b> ($\alpha\to0$), il ne tire pas du tout : le flux est nul, c'est <b>Neumann homogène</b>.</p>
+<div class="xf" data-x="cl-limites"></div>
+<p><b>Robin passe de « tout ou rien » à « entre les deux ».</b> Avec Robin, ni la valeur ni la pente ne sont fixées : seule leur <b>combinaison</b> $\kappa\partial_nu+\alpha u$ l'est. C'est aussi la condition la plus naturelle physiquement (aucun bord n'est parfaitement isolé ni parfaitement thermostaté).</p>
+<h4>Robin dans la formulation : naturelle, et elle stabilise</h4>
+<p>Même mécanisme que Neumann, sauf que le flux dépend de l'inconnue $u$. Sur $\Gamma_R$ : $-\int_{\Gamma_R}\kappa\partial_nu\,v=\int_{\Gamma_R}\alpha(u-u_E)\,v$. La partie en $u$ <b>reste à gauche</b> (dans $a$), la partie en $u_E$ <b>passe à droite</b> (dans $L$) :
+$$a(u,v)\ \ni\ +\int_{\Gamma_R}\alpha\,u\,v\,dS,\qquad L(v)\ \ni\ +\int_{\Gamma_R}\alpha\,u_E\,v\,dS .$$
+Le terme $\int\alpha uv$ est <b>positif</b> : il rend $a$ coercive (voir plus bas) donc le problème a une <b>solution unique</b>, même sans Dirichlet. C'est pourquoi on exige $\alpha\ge\alpha_0>0$ sur $\Gamma_R$. <b>Jamais $\alpha<0$</b> : le bord <i>fabriquerait</i> de l'énergie.</p>
+
+<!-- ------------------------------------------------------------------ -->
+<h3 id="sec-cl-cotecote">Les trois côte à côte</h3>
+<figure class="fig">
+<svg viewBox="0 0 760 250" width="760" role="img" aria-label="Allure de u près du bord selon la condition">
+ <defs><marker id="arcl2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--s2)"/></marker></defs>
+ <g transform="translate(10,10)">
+  <line x1="20" y1="170" x2="215" y2="170" class="ln"/><line x1="200" y1="30" x2="200" y2="170" class="ln"/>
+  <path d="M20,150 Q110,125 200,60" class="a4"/><circle cx="200" cy="60" r="6" class="fs1" stroke="var(--stext)" stroke-width="1.6"/>
+  <text x="206" y="56" class="b tx1">u_D</text><text x="106" y="22" text-anchor="middle" class="b" style="font-size:15px">Dirichlet</text>
+  <text x="106" y="196" text-anchor="middle" class="tx1 b">valeur FIXÉE</text><text x="106" y="213" text-anchor="middle" class="lt">pente = résultat du calcul</text>
+ </g>
+ <g transform="translate(260,10)">
+  <line x1="20" y1="170" x2="215" y2="170" class="ln"/><line x1="200" y1="30" x2="200" y2="170" class="ln"/>
+  <path d="M20,150 Q120,40 200,60" class="a4"/><line x1="140" y1="60" x2="200" y2="60" class="dash a3" style="stroke-width:2.2"/>
+  <circle cx="200" cy="60" r="5" fill="none" stroke="var(--stext)" stroke-width="1.6"/>
+  <text x="106" y="22" text-anchor="middle" class="b" style="font-size:15px">Neumann (g = 0)</text>
+  <text x="106" y="196" text-anchor="middle" class="tx3 b">pente FIXÉE (ici horizontale)</text><text x="106" y="213" text-anchor="middle" class="lt">valeur = résultat du calcul</text>
+ </g>
+ <g transform="translate(510,10)">
+  <line x1="20" y1="170" x2="215" y2="170" class="ln"/><line x1="200" y1="30" x2="200" y2="170" class="ln"/>
+  <line x1="20" y1="42" x2="200" y2="42" class="dash ln" style="stroke-width:1.2"/><text x="24" y="36" class="lt">u_E</text>
+  <path d="M20,150 Q120,95 200,82" class="a4"/><circle cx="200" cy="82" r="5" fill="none" stroke="var(--stext)" stroke-width="1.6"/>
+  <line x1="168" y1="82" x2="168" y2="46" class="a2" style="stroke-width:2.6" marker-end="url(#arcl2)"/><text x="160" y="68" text-anchor="end" class="tx2 b" style="font-size:12px">u − u_E</text>
+  <text x="106" y="22" text-anchor="middle" class="b" style="font-size:15px">Robin</text>
+  <text x="106" y="196" text-anchor="middle" class="tx2 b">ni valeur ni pente fixées</text><text x="106" y="213" text-anchor="middle" class="lt">seulement leur rapport : κ u′ ∝ (u − u_E)</text>
+ </g>
+</svg>
+<figcaption>Courbe $u(x)$ qui arrive au bord droit. <b>Dirichlet</b> : le point d'arrivée est imposé. <b>Neumann</b> : la tangente est imposée. <b>Robin</b> : l'arrivée est liée à l'écart avec $u_E$ ; plus l'écart est grand, plus la pente est forte.</figcaption></figure>
+<div class="tw"><table>
+<tr><th></th><th>Dirichlet</th><th>Neumann</th><th>Robin (Fourier)</th></tr>
+<tr><td><b>On impose</b></td><td>la valeur $u$</td><td>le flux $-\kappa\partial_nu$</td><td>flux = $\alpha\times$ écart à $u_E$</td></tr>
+<tr><td><b>Équation</b></td><td>$u=u_D$</td><td>$-\kappa\partial_nu=g$</td><td>$-\kappa\partial_nu=\alpha(u-u_E)$</td></tr>
+<tr><td><b>Situation type</b></td><td>thermostat, radiateur, glace</td><td>mur isolé ($g=0$), plan de symétrie, panneau chauffant</td><td>mur ou paroi donnant sur l'air extérieur</td></tr>
+<tr><td><b>Inconnu au bord</b></td><td>le flux (« réaction »)</td><td>la température</td><td>les deux (liés)</td></tr>
+<tr><td><b>Type</b></td><td><b>essentielle</b> (dans l'espace)</td><td><b>naturelle</b> (dans $L$)</td><td><b>naturelle</b> (dans $a$ et $L$)</td></tr>
+<tr><td><b>Dans $a(u,v)$</b></td><td>rien (mais $v=0$ sur $\Gamma_D$)</td><td>rien</td><td>$+\displaystyle\int_{\Gamma_R}\alpha uv$</td></tr>
+<tr><td><b>Dans $L(v)$</b></td><td>rien</td><td>$-\displaystyle\int_{\Gamma_N}gv$</td><td>$+\displaystyle\int_{\Gamma_R}\alpha u_Ev$</td></tr>
+<tr><td><b>Dans la matrice $A$ (P1)</b></td><td>élimination, ou ligne/colonne, ou $\alpha$ énorme</td><td>rien dans $A$ (rien du tout si $g=0$)</td><td>$+\frac{\alpha L}{6}\bigl(\begin{smallmatrix}2&1\\1&2\end{smallmatrix}\bigr)$ par arête</td></tr>
+<tr><td><b>Dans le vecteur $F$</b></td><td>$-\mathbb K_{\ell D}U_D$ (ou $\alpha u_D$)</td><td>$-g\,\frac L2$ par sommet d'arête</td><td>$+\alpha u_E\,\frac L2$ par sommet d'arête</td></tr>
+<tr><td><b>Autres noms</b></td><td>condition « du 1<sup>er</sup> type »</td><td>« du 2<sup>e</sup> type »</td><td>« du 3<sup>e</sup> type », mixte, Fourier, Newton</td></tr>
+</table></div>
+<div class="tw"><table>
+<tr><th>Situation physique</th><th>Condition</th><th>Écriture</th></tr>
+<tr><td>Face d'une plaque collée à un radiateur à $60\,°$C</td><td>Dirichlet</td><td>$u=60$</td></tr>
+<tr><td>Face d'un mur parfaitement isolé</td><td>Neumann homogène</td><td>$-\kappa\partial_nu=0$</td></tr>
+<tr><td>Plan de symétrie d'une pièce</td><td>Neumann homogène</td><td>$\partial_nu=0$</td></tr>
+<tr><td>Panneau chauffant qui injecte $200$ W/m²</td><td>Neumann non homogène</td><td>$-\kappa\partial_nu=-200$ (négatif : la chaleur entre)</td></tr>
+<tr><td>Vitre simple donnant sur l'air extérieur à $-5\,°$C</td><td>Robin</td><td>$-\kappa\partial_nu=\alpha(u+5)$</td></tr>
+<tr><td>Mur d'épaisseur négligeable devant tout le reste</td><td>Robin avec $\alpha\to\infty$ $\Rightarrow$ Dirichlet</td><td>$u=u_E$</td></tr>
+</table></div>
+
+<!-- ------------------------------------------------------------------ -->
+<h3 id="sec-cl-formulation">Où entre chaque condition dans la formulation variationnelle</h3>
+<p>C'est la question de cours la plus fréquente : <i>« établir la formulation variationnelle »</i>. Voici la démarche complète, avec les <b>trois</b> conditions à la fois. Le problème de départ (« forme forte ») est
+$$(\mathcal P)\quad\begin{cases}-\mathrm{div}(\kappa\nabla u)=f&\text{dans }\Omega\\[2pt]u=u_D&\text{sur }\Gamma_D\\[2pt]-\kappa\,\partial_nu=g&\text{sur }\Gamma_N\\[2pt]-\kappa\,\partial_nu=\alpha\,(u-u_E)&\text{sur }\Gamma_R\end{cases}$$</p>
+<ol>
+<li><b>Multiplier</b> l'équation par une fonction test $v\in V_0$ (donc $v=0$ sur $\Gamma_D$) et <b>intégrer</b> sur $\Omega$ : $-\displaystyle\int_\Omega\mathrm{div}(\kappa\nabla u)\,v\,dX=\int_\Omega fv\,dX$.</li>
+<li><b>Green</b> (intégration par parties) : $-\displaystyle\int_\Omega\mathrm{div}(\kappa\nabla u)\,v=\int_\Omega\kappa\nabla u\cdot\nabla v-\int_{\partial\Omega}\kappa\,\partial_nu\;v\,dS$. On obtient
+$$\int_\Omega\kappa\nabla u\cdot\nabla v\,dX\;+\;\underbrace{\int_{\partial\Omega}(-\kappa\,\partial_nu)\,v\,dS}_{\text{le terme de bord}}\;=\;\int_\Omega fv\,dX .$$
+Remarque : le terme de bord contient <b>exactement le flux sortant</b> $-\kappa\partial_nu$, la quantité que les conditions décrivent.</li>
+<li><b>Découper</b> le terme de bord sur $\Gamma_D\cup\Gamma_N\cup\Gamma_R$ et traiter chaque morceau avec <b>sa</b> condition (c'est le cœur de la méthode) :</li>
+</ol>
+<div class="xf" data-x="cl-bord"></div>
+<div class="tw"><table>
+<tr><th>Morceau</th><th>Ce que la condition dit de $-\kappa\partial_nu$</th><th>Le terme de bord devient</th><th>Résultat</th></tr>
+<tr><td>$\Gamma_D$</td><td>rien (inconnu !)</td><td>on choisit $v=0$ sur $\Gamma_D$</td><td>$0$ : <b>disparaît</b></td></tr>
+<tr><td>$\Gamma_N$</td><td>$=g$ (donné)</td><td>$\displaystyle\int_{\Gamma_N}g\,v\,dS$</td><td>passe à droite : $-\int_{\Gamma_N}gv$ dans $L$</td></tr>
+<tr><td>$\Gamma_R$</td><td>$=\alpha(u-u_E)$</td><td>$\displaystyle\int_{\Gamma_R}\alpha(u-u_E)\,v\,dS$</td><td>$\alpha u\,v$ reste dans $a$, $\alpha u_E\,v$ passe dans $L$</td></tr>
+</table></div>
+<ol start="4"><li><b>Ranger</b> : l'inconnue $u$ à gauche, les données à droite. On obtient :</li></ol>
+<div class="box thm"><div class="lbl">Formulation variationnelle avec Dirichlet, Neumann et Robin</div>
+$$\text{Trouver }u\in V_g\ \text{tel que}\quad a(u,v)=L(v)\quad\forall v\in V_0,$$
+$$a(u,v)=\int_\Omega\kappa\nabla u\cdot\nabla v\,dX+\int_{\Gamma_R}\alpha\,u\,v\,dS,\qquad L(v)=\int_\Omega fv\,dX\;-\int_{\Gamma_N}g\,v\,dS\;+\int_{\Gamma_R}\alpha\,u_E\,v\,dS .$$
+<b>Où est passée chaque condition ?</b> Dirichlet : dans les <b>espaces</b> $V_g,V_0$. Neumann : dans $L$ (terme $-\int gv$). Robin : dans $a$ <i>et</i> dans $L$.</div>
+<div class="box ex"><div class="lbl">Vérification de cohérence avec le chapitre 3</div>
+Prends $\Gamma_D=\varnothing$ (donc $V_g=V_0=H^1$), $g=0$ et $\Gamma_R=\Gamma_F$ : il ne reste que $a(u,v)=\int\kappa\nabla u\cdot\nabla v+\int_{\Gamma_F}\alpha uv$ et $L(v)=\int fv+\int_{\Gamma_F}\alpha u_Ev$ : c'est <b>exactement</b> la formulation du chapitre 3. Bon réflexe en DS : <i>quand on généralise, on retrouve le cas particulier connu</i>.</div>
+<div class="box key"><div class="lbl">Bien posé : pourquoi il faut Dirichlet <i>ou</i> Robin</div>
+Pour $v\in V_0$ : $a(v,v)=\displaystyle\int_\Omega\kappa|\nabla v|^2+\int_{\Gamma_R}\alpha v^2\ \ge\ 0$, et $a(v,v)=0$ force $\nabla v=0$ (donc $v$ constante) puis $v=0$ <b>si</b> $\Gamma_D\neq\varnothing$ ou si $\alpha>0$ sur une partie du bord. Alors $a$ est <b>coercive</b> et Lax–Milgram donne <b>une solution unique</b>. Si $\Gamma=\Gamma_N$ (Neumann partout), les constantes vérifient $a(c,c)=0$ : plus de coercivité, d'où la perte d'unicité et la condition de compatibilité vues plus haut.</div>
+<p><b>Réflexe de vérification.</b> Pour contrôler une formulation, <i>refais le chemin à l'envers</i> : intègre par parties dans l'autre sens ; avec $v$ à support dans $\Omega$ tu retrouves l'EDP, puis avec $v$ qui « touche » $\Gamma_N$ ou $\Gamma_R$ tu retrouves leurs conditions. C'est pour cela qu'elles sont dites <b>naturelles</b> : la formulation les contient déjà.</p>
+
+<!-- ------------------------------------------------------------------ -->
+<h3 id="sec-cl-jeu">Terrain de jeu : une barre 1D</h3>
+<p>Toutes les idées précédentes tiennent sur une barre $]0,1[$ où $-\kappa u''=f$ ($f$ constante). Choisis une condition pour chaque bout et regarde la température $u(x)$ (courbe), la solution éléments finis P1 sur 5 éléments (points) et le <b>flux sortant</b> $-\kappa\partial_nu$ à chaque bout (flèches).</p>
+<figure class="fig"><div id="clplay" class="clplay"></div>
+<figcaption><b>À toi de jouer.</b> (1) Dirichlet–Dirichlet avec $f=0$ : profil droit, flux égaux et opposés (ce qui entre d'un côté ressort de l'autre). (2) Mets Neumann $g=0$ à droite et $f>0$ : la courbe arrive <b>à plat</b> au bout isolé, et toute la chaleur sort par la gauche. (3) Dirichlet à gauche, Robin à droite : fais varier $\alpha$ de $0$ à $20$ et vois le bout droit passer d'« isolé » à « collé à $u_E$ ». (4) Neumann des deux côtés : tire $g$ jusqu'à $g_0+g_1=\int f$, et observe la solution qui n'existe qu'à une constante près.</figcaption></figure>
+<p>Observe aussi le <b>bilan</b> affiché sous le graphique : la somme des flux sortants est toujours égale à $\int f$. C'est le théorème de la divergence : toute la chaleur produite finit par sortir.</p>
+
+<!-- ------------------------------------------------------------------ -->
+<h3 id="sec-cl-code">Dans le code : où entre chaque condition</h3>
+<p>Le code ci-dessous (fichier <code>TP/conditions_limites_1d.py</code>, testé par <code>tests_conditions_limites.py</code>, 47 vérifications) résout la barre en éléments finis P1. <b>Il fait exactement ce que fait le solveur 2D du TP</b>, mais en 1D l'« intégrale sur le bord » n'est que la valeur au point : on voit chaque condition sans le bruit des arêtes.</p>
+<h4>Étape 1 — les termes de volume (rien à voir avec le bord)</h4>
+<pre><code>def rigidite_et_source(x, kappa, f):
+    """K (rigidité) et F (source), SANS aucune condition aux limites, assemblés élément par élément."""
+    N = len(x)
+    K = np.zeros((N, N))
+    F = np.zeros(N)
+    for e in range(N - 1):                                         # l'élément e relie les nœuds e et e+1
+        h = x[e + 1] - x[e]
+        K[e:e + 2, e:e + 2] += kappa / h * np.array([[1.0, -1.0], [-1.0, 1.0]])
+        F[e:e + 2] += f * h / 2
+    return K, F</code></pre>
+<p>Chaque élément $[x_e,x_{e+1}]$ de longueur $h$ ajoute $\frac\kappa h\bigl(\begin{smallmatrix}1&-1\\-1&1\end{smallmatrix}\bigr)$ à $\mathbb K$ et $\frac{fh}2$ à chacun de ses deux nœuds dans $F$. Sans aucune condition au bord, avec 3 éléments ($h=\frac13$) :</p>
+<pre><code>x = maillage(1.0, 3)                       # 3 éléments, 4 nœuds, h = 1/3
+K, F = rigidite_et_source(x, kappa=1.0, f=0.0)
+print("K =\n", K)
+print("K @ 1 =", K @ np.ones(4))</code></pre><pre class="out"><code>K =
+ [[ 3. -3.  0.  0.]
+ [-3.  6. -3.  0.]
+ [ 0. -3.  6. -3.]
+ [ 0.  0. -3.  3.]]
+K @ 1 = [0. 0. 0. 0.]</code></pre>
+<p>Chaque ligne somme à 0 ($\mathbb K\mathbf 1=0$) : <b>$\mathbb K$ est singulière</b>. Les conditions aux limites sont ce qui va la rendre inversible.</p>
+<h4>Étape 2 — Neumann et Robin : deux lignes de code</h4>
+<pre><code>def termes_de_bord(K, F, I, cl):
+    """Termes de bord du nœud I (Neumann et Robin entrent « tout seuls », par la formulation variationnelle) :
+         Neumann : L(v) reçoit  - g * v(x_I)                  -&gt;  F[I] -= g
+         Robin   : a(u,v) reçoit  alpha * u(x_I) * v(x_I)     -&gt;  K[I, I] += alpha
+                   L(v) reçoit    alpha * uE * v(x_I)         -&gt;  F[I] += alpha * uE
+         Dirichlet : rien ici (c'est une contrainte sur l'espace : voir les trois méthodes ci-dessous)."""
+    if cl[0] == "N":
+        F[I] -= cl[1]
+    elif cl[0] == "R":
+        K[I, I] += cl[1]
+        F[I] += cl[1] * cl[2]</code></pre>
+<ul>
+<li><b>Neumann</b> : <code>F[I] -= g</code>. C'est le terme $-\int_{\Gamma_N}gv$ de $L$ : en 1D, $-g\,v(x_I)$, donc $-g$ pour la fonction chapeau $\psi_I$. Si $g=0$ : <b>rien</b>.</li>
+<li><b>Robin</b> : <code>K[I, I] += alpha</code> (terme $\alpha\,u\,v$ de $a$) et <code>F[I] += alpha * uE</code> (terme $\alpha u_Ev$ de $L$).</li>
+<li><b>Dirichlet</b> : ne passe pas par là. C'est une contrainte, traitée à l'étape 3.</li>
+</ul>
+<p><b>Les trois conditions sur la même barre.</b> Barre de longueur 1, $\kappa=1$, $f=0$, $u(0)=20$ imposé à gauche ; à droite on essaie les trois conditions :</p>
+<pre><code>x = maillage(1.0, 3)
+gauche = dirichlet(20.0)
+cas = {"Dirichlet  u(1) = -5":        dirichlet(-5.0),
+       "Neumann    flux sortant = 10": neumann(10.0),
+       "Robin  alpha=2, uE=-5":       robin(2.0, -5.0)}
+for nom, droite in cas.items():
+    print("%-30s" % nom, resout(x, 1.0, 0.0, gauche, droite))</code></pre><pre class="out"><code>Dirichlet  u(1) = -5           [20.    11.667  3.333 -5.   ]
+Neumann    flux sortant = 10   [20.    16.667 13.333 10.   ]
+Robin  alpha=2, uE=-5          [20.    14.444  8.889  3.333]</code></pre>
+<p>Lecture : Dirichlet donne le profil de $20$ à $-5$ ; Neumann ($g=10$ : on retire $10$ W/m² au bout) donne une pente de $-10$ ; Robin donne un résultat <b>entre les deux</b>. Variation de $\alpha$ (avec $u_E=-5$) :</p>
+<pre><code>x = maillage(1.0, 3)
+for alpha in (0, 0.1, 1, 10, 1e3, 1e8):
+    U = resout(x, 1.0, 0.0, dirichlet(20.0), robin(alpha, -5.0))
+    print("alpha = %-6g  u(1) = %7.3f   flux sortant = %6.3f" % (alpha, U[-1], alpha * (U[-1] + 5)))</code></pre><pre class="out"><code>alpha = 0       u(1) =  20.000   flux sortant =  0.000
+alpha = 0.1     u(1) =  17.727   flux sortant =  2.273
+alpha = 1       u(1) =   7.500   flux sortant = 12.500
+alpha = 10      u(1) =  -2.727   flux sortant = 22.727
+alpha = 1000    u(1) =  -4.975   flux sortant = 24.975
+alpha = 1e+08   u(1) =  -5.000   flux sortant = 25.000</code></pre>
+<p>$\alpha=0$ : bout isolé, $u(1)=20$ (Neumann homogène, profil plat). $\alpha=10^8$ : $u(1)=-5=u_E$ (Dirichlet). Entre les deux, on passe continûment de l'un à l'autre. Remarque : à $\alpha=10^3$, l'écart $u(1)-u_E=0{,}025$ vaut <b>flux/$\alpha$</b> $=25/1000$ : c'est la formule $u-u_E=-\frac\kappa\alpha\partial_nu$ du ressort.</p>
+<h4>Récupérer le flux : le bilan par nœud</h4>
+<p>Avec Dirichlet, le flux au bord est <b>inconnu</b>, mais on le retrouve après coup : la ligne $I$ de la matrice <i>sans</i> conditions dit $(\mathbb K U)_I=F_I-q_I$, où $q_I$ est le flux sortant au nœud $I$. Donc $q_I=F_I-(\mathbb KU)_I$ (la « réaction ») :</p>
+<pre><code>x = maillage(1.0, 3)
+U = resout(x, 1.0, 0.0, dirichlet(20.0), dirichlet(-5.0))
+K, F = rigidite_et_source(x, 1.0, 0.0)         # K et F SANS conditions
+print("U =", U)
+print("flux sortant aux nœuds  q = F - K U =", F - K @ U)</code></pre><pre class="out"><code>U = [20.    11.667  3.333 -5.   ]
+flux sortant aux nœuds  q = F - K U = [-25.   0.   0.  25.]</code></pre>
+<p>Au nœud 0, $q=-25$ : la chaleur <b>entre</b> à 25 W/m² ; au nœud 3, $q=+25$ : elle <b>sort</b> à 25 W/m². Les nœuds intérieurs donnent $0$. C'est le même flux que $-\kappa\,u'=25$ ✔.</p>
+<p><b>Et en 2D (TP) ?</b> Même chose, mais « la valeur au point » devient une intégrale sur chaque <b>arête de bord</b> de longueur $L_a$, ce qui donne les petites matrices vues au chapitre 3 (carte « Décortiquer » des arêtes) :</p>
+<div class="tw"><table>
+<tr><th>Condition sur une arête de longueur $L_a$</th><th>Contribution à $A$</th><th>Contribution à $F$ (pour chacun des 2 sommets)</th></tr>
+<tr><td>Neumann $g$</td><td>aucune</td><td>$-g\,\dfrac{L_a}2$ (aucune si $g=0$)</td></tr>
+<tr><td>Robin $\alpha,u_E$</td><td>$\dfrac{\alpha L_a}6\begin{pmatrix}2&1\\1&2\end{pmatrix}$</td><td>$+\alpha\,u_E\,\dfrac{L_a}2$</td></tr>
+<tr><td>Dirichlet $u_D$ (pénalisation)</td><td>Robin avec $\alpha=10^8$</td><td>$+10^8u_D\,\dfrac{L_a}2$</td></tr>
+</table></div>
+<p>Si $g$ ou $\alpha$ varie le long de l'arête, on remplace $g\,L_a/2$ par $g(\text{milieu})\,L_a/2$ (formule du point milieu). Dans le code du TP, <code>if refa[a] not in ref_robin: continue</code> saute justement les arêtes de Neumann homogène (aucune contribution) et traite les arêtes de référence 1 comme du Robin avec $\alpha=10^8$.</p>
+
+<!-- ------------------------------------------------------------------ -->
+<h3 id="sec-cl-trois-methodes">Imposer Dirichlet : trois méthodes</h3>
+<p>Dirichlet est la seule condition qui demande un traitement à part, car elle <b>fixe des inconnues</b> $U_I=u_D$. Trois façons classiques, qui donnent <b>la même solution</b> (aux erreurs d'arrondi près) :</p>
+<h4>① L'élimination (exacte)</h4>
+<p>Les nœuds imposés ne sont plus des inconnues : on les retire. En notant $\ell$ les nœuds libres et $D$ les nœuds imposés,
+$$\mathbb K_{\ell\ell}\,U_\ell=F_\ell-\mathbb K_{\ell D}\,U_D .$$
+On retrouve le <b>relèvement</b> : les valeurs imposées passent au second membre. Le système est plus petit, reste symétrique et bien conditionné.</p>
+<div class="xf" data-x="cl-elim"></div>
+<pre><code>def dirichlet_elimination(K, F, imposes):
+    """Les nœuds imposés ne sont plus des inconnues : on les retire.   K_ll U_l = F_l - K_lD U_D."""
+    N = len(F)
+    D = [I for I, _ in imposes]
+    uD = np.array([v for _, v in imposes], dtype=float)
+    libres = [I for I in range(N) if I not in D]
+    U = np.zeros(N)
+    U[D] = uD
+    U[libres] = np.linalg.solve(K[np.ix_(libres, libres)], F[libres] - K[np.ix_(libres, D)] @ uD)
+    return U</code></pre>
+<p><b>À la main sur l'exemple</b> (3 éléments, $u(0)=20$ imposé, Robin $\alpha=2$, $u_E=-5$ au nœud 4). Le Robin ajoute $\alpha=2$ à la diagonale $\mathbb K_{44}$ ($3+2=5$) et $\alpha u_E=-10$ à $F_4$. On retire le nœud 1 ($U_1=20$) ; la ligne du nœud 2 reçoit $-\mathbb K_{21}U_1=3\times20=60$ :
+$$\begin{pmatrix}6&-3&0\\-3&6&-3\\0&-3&5\end{pmatrix}\begin{pmatrix}U_2\\U_3\\U_4\end{pmatrix}=\begin{pmatrix}0+60\\0\\-10\end{pmatrix}\ \Longrightarrow\ U=\Bigl(\tfrac{130}9,\ \tfrac{80}9,\ \tfrac{10}3\Bigr)\approx(14{,}44;\ 8{,}89;\ 3{,}33).$$</p>
+<h4>② La pénalisation (la plus simple à coder, approchée)</h4>
+<p>On traite Dirichlet <b>comme un Robin avec un $\alpha$ énorme</b> : $\mathbb K_{II}\mathrel{+}=\alpha_p$ et $F_I\mathrel{+}=\alpha_p\,u_D$. La ligne $I$ devient $(\mathbb K_{II}+\alpha_p)U_I+\dots=F_I+\alpha_pu_D$ : le terme en $\alpha_p$ domine et force $U_I\approx u_D$. <b>C'est ce que fait le TP</b> avec $\alpha_p=10^8$.</p>
+<div class="xf" data-x="cl-penal"></div>
+<pre><code>def dirichlet_penalisation(K, F, imposes, alpha=1e8):
+    """C'est un Robin avec un alpha ÉNORME :  u - uD = -(kappa/alpha) du/dn  ~  0."""
+    for I, uD in imposes:
+        K[I, I] += alpha
+        F[I] += alpha * uD
+    return K, F</code></pre>
+<h4>③ Le remplacement de ligne (exact, mais perd la symétrie)</h4>
+<p>On remplace l'équation du nœud $I$ par « $U_I=u_D$ » : ligne $I$ de $\mathbb K$ mise à 0 avec un $1$ sur la diagonale, et $F_I=u_D$. Simple et exact, mais $\mathbb K$ <b>n'est plus symétrique</b> (on peut le réparer en annulant aussi la colonne et en reportant $\mathbb K_{\ell D}U_D$ au second membre : on retombe sur l'élimination).</p>
+<pre><code>def dirichlet_lignes(K, F, imposes):
+    """On remplace l'équation du nœud I par « U_I = uD » (ligne de l'identité). Exact, mais K n'est plus symétrique."""
+    for I, uD in imposes:
+        K[I, :] = 0.0
+        K[I, I] = 1.0
+        F[I] = uD
+    return K, F</code></pre>
+<p><b>Comparaison sur le même exemple</b> (Dirichlet $20$ à gauche, Robin à droite) et conditionnement de la matrice :</p>
+<pre><code>x = maillage(1.0, 3)
+gauche, droite = dirichlet(20.0), robin(2.0, -5.0)
+for methode in ("elimination", "lignes", "penalisation"):
+    print("%-13s" % methode, resout(x, 1.0, 0.0, gauche, droite, methode))
+K, F = rigidite_et_source(x, 1.0, 0.0)
+Kp, _ = dirichlet_penalisation(K.copy(), F.copy(), [(0, 20.0)], 1e8)
+print("conditionnement : élimination %.0f   pénalisation %.1e" % (np.linalg.cond(K[1:, 1:]), np.linalg.cond(Kp)))</code></pre><pre class="out"><code>elimination   [20.    14.444  8.889  3.333]
+lignes        [20.    14.444  8.889  3.333]
+penalisation  [20.    14.444  8.889  3.333]
+conditionnement : élimination 16   pénalisation 1.7e+08</code></pre>
+<div class="tw"><table>
+<tr><th></th><th>Élimination</th><th>Pénalisation</th><th>Remplacement de ligne</th></tr>
+<tr><td><b>Exact ?</b></td><td>oui</td><td>non : erreur $\approx$ flux$/\alpha_p$</td><td>oui</td></tr>
+<tr><td><b>Taille de la matrice</b></td><td>réduite (nœuds libres)</td><td>inchangée</td><td>inchangée</td></tr>
+<tr><td><b>Symétrie de $\mathbb K$</b></td><td>conservée</td><td>conservée</td><td>perdue (sauf réparation)</td></tr>
+<tr><td><b>Conditionnement</b></td><td>bon ($\approx16$ ici)</td><td>mauvais ($\approx10^8$ ici)</td><td>correct</td></tr>
+<tr><td><b>Code</b></td><td>renumérotation des nœuds</td><td>deux lignes</td><td>quelques lignes</td></tr>
+<tr><td><b>Dirichlet non homogène</b></td><td>$-\mathbb K_{\ell D}U_D$ au second membre</td><td>$+\alpha_pu_D$ au second membre</td><td>$F_I=u_D$</td></tr>
+</table></div>
+<div class="box warn"><div class="lbl">Réglage de $\alpha_p$ : ni trop petit, ni trop grand</div>
+<b>Trop petit</b> : Dirichlet mal respecté (l'écart vaut flux$/\alpha_p$ : $0{,}025$ pour $\alpha=10^3$ ci-dessus), l'erreur de convergence <b>stagne</b>. <b>Trop grand</b> : la matrice devient très mal conditionnée ($\approx\alpha_p$) et on perd des chiffres significatifs en double précision (avec $\alpha_p=10^{16}$, les termes « normaux » disparaissent devant $\alpha_p$). $\alpha_p=10^8$ est le compromis habituel. (Le tableau du TP#2 le vérifie en mesurant l'erreur pour $\alpha$ de $1$ à $10^{12}$.) Une quatrième méthode, les <b>multiplicateurs de Lagrange</b>, est exacte et symétrique mais agrandit le système ; elle n'est pas au programme du TP.</div>
+
+<!-- ------------------------------------------------------------------ -->
+<h3 id="sec-cl-pieges">Les cas qui piègent</h3>
+<div class="tw"><table>
+<tr><th>Symptôme</th><th>Cause probable</th></tr>
+<tr><td>La matrice est <b>singulière</b> (rang $N-1$, résolution qui échoue ou donne n'importe quoi)</td><td>Neumann <b>partout</b> (ou Robin avec $\alpha=0$ partout) sans aucun Dirichlet : les constantes sont dans le noyau. Ajoute un point de Dirichlet ou un morceau de Robin.</td></tr>
+<tr><td>Le problème n'a « pas de solution » même en fixant un point</td><td>Neumann partout avec $\int f\ne\int g$ : la compatibilité n'est pas vérifiée (la chaleur produite ne peut pas sortir).</td></tr>
+<tr><td>La solution est décalée d'une constante, ou le flux a le mauvais signe</td><td>Signe de $\vec n$ : en $x=0$ la normale sortante est $-1$, donc flux sortant $=+\kappa u'(0)$.</td></tr>
+<tr><td>Le bord Robin ne « tire » pas vers $u_E$</td><td>Oubli du terme $\alpha u_E$ dans $F$ (on a mis $\alpha$ dans $\mathbb K$ mais pas $\alpha u_E$ dans $F$) : on obtient alors $u_E=0$.</td></tr>
+<tr><td>Dirichlet non nul mal respecté</td><td>Oubli du $-\mathbb K_{\ell D}U_D$ (élimination) ou du $\alpha_pu_D$ (pénalisation) : on a imposé $u_D=0$ sans le vouloir.</td></tr>
+<tr><td>Erreur qui stagne quand on raffine</td><td>$\alpha_p$ trop petit (Dirichlet approché) : l'erreur de pénalisation $\approx$ flux$/\alpha_p$ domine l'erreur de maillage.</td></tr>
+<tr><td>On cherche à « imposer » Neumann dans l'espace</td><td>Confusion essentielle/naturelle : <b>seul Dirichlet</b> se met dans l'espace ; Neumann et Robin se lisent dans $a$ et $L$.</td></tr>
+<tr><td>Tentation d'un $\alpha<0$ ou d'un $\alpha$ de signe mixte</td><td>Non physique : $\alpha\ge0$ (sinon le bord fabrique de l'énergie et $a$ n'est plus coercive).</td></tr>
+</table></div>
+<div class="box key"><div class="lbl">Essentielle ou naturelle ? Le test en une question</div>
+Demande-toi : <i>« Est-ce que je peux remplacer le flux $-\kappa\partial_nu$ par une donnée dans le terme de bord ? »</i><br>
+— <b>Non</b>, c'est la valeur qui est donnée et le flux est inconnu (Dirichlet) : il faut <b>imposer</b> la condition dans l'espace et annuler le terme de bord avec $v=0$ : <b>essentielle</b>.<br>
+— <b>Oui</b>, le flux est donné (Neumann) ou lié à $u$ (Robin) : on le <b>substitue</b>, la condition entre dans les formules : <b>naturelle</b>.</div>
+
+<!-- ------------------------------------------------------------------ -->
+<h3 id="sec-cl-exos">Exercices corrigés sur les conditions aux limites</h3>
+
+<div class="box ds"><div class="lbl">Exercice A — Reconnaître et interpréter</div>
+Pour chaque condition, dis son nom et ce qu'elle signifie physiquement : (a) $u=20$ sur le côté gauche ; (b) $\partial_xu=0$ en $x=4$ ; (c) $-\kappa\partial_nu=10\,(u-15)$ ; (d) $\kappa\,\partial_nu=50$ ; (e) $u=u_E$ alors que le mur est « très fin ».
+<details class="sol"><summary>Correction</summary><div>
+(a) <b>Dirichlet</b> : bord maintenu à $20\,°$C. (b) <b>Neumann homogène</b> ($-\kappa\partial_nu=0$ car $\partial_nu=\partial_xu$ en $x=4$) : bord isolé, ou plan de symétrie. (c) <b>Robin</b> avec $\alpha=10$ et $u_E=15$ : échange avec une ambiance à $15\,°$C. (d) <b>Neumann non homogène</b> : $-\kappa\partial_nu=-50$, donc $g=-50<0$ : on <b>injecte</b> $50$ W/m² (un panneau chauffant). Attention au signe : $+\kappa\partial_nu=50$ est l'opposé du flux sortant. (e) Cas limite de Robin quand $\alpha\to\infty$ : <b>Dirichlet</b> $u=u_E$.</div></details></div>
+
+<div class="box ds"><div class="lbl">Exercice B — Normales sur le rectangle</div>
+Sur $\Omega=]0,4[\times]0,2[$ (conductivité $\kappa$), écris avec $\partial_x$ et $\partial_y$ : (a) un flux sortant de $30$ W/m² sur le côté droit ; (b) un échange avec de l'air à $10\,°$C, $\alpha=5$, sur le côté du bas ; (c) un côté du haut isolé.
+<details class="sol"><summary>Correction</summary><div>
+(a) $\vec n=(1,0)$, $\partial_nu=\partial_xu$ : $-\kappa\,\partial_xu=30$ en $x=4$. (b) $\vec n=(0,-1)$, $\partial_nu=-\partial_yu$ : $-\kappa\,\partial_nu=\kappa\,\partial_yu$, donc $\kappa\,\partial_yu=5\,(u-10)$ en $y=0$. (c) $\vec n=(0,1)$ : $\partial_yu=0$ en $y=2$. <i>Piège</i> : au bas, le signe $+$ vient de $\vec n=(0,-1)$ ; si tu avais écrit $-\kappa\partial_yu=5(u-10)$, la chaleur circulerait dans le mauvais sens.</div></details></div>
+
+<div class="box ds"><div class="lbl">Exercice C — Formulation variationnelle mixte</div>
+Sur $\Omega=]0,4[\times]0,2[$, on pose $-\mathrm{div}(\kappa\nabla u)=f$, avec <b>Dirichlet</b> $u=u_D$ sur le côté gauche, <b>Neumann</b> $-\kappa\partial_nu=g$ sur les côtés du haut et du bas, <b>Robin</b> $-\kappa\partial_nu=\alpha(u-u_E)$ sur le côté droit. Établir la formulation variationnelle, préciser $V_g$, $V_0$, $a$, $L$. Quels termes disparaissent si $g=0$ et $u_D=0$ ?
+<details class="sol"><summary>Correction</summary><div>
+<b>Espaces.</b> $V_g=\{v\in H^1:\ v=u_D\text{ sur }x=0\}$, $V_0=\{v\in H^1:\ v=0\text{ sur }x=0\}$.<br>
+<b>Multiplication et Green</b> avec $v\in V_0$ : $\displaystyle\int_\Omega\kappa\nabla u\cdot\nabla v+\int_{\partial\Omega}(-\kappa\partial_nu)\,v=\int_\Omega fv$.<br>
+<b>Découpage du bord</b> : gauche ($\Gamma_D$) : $v=0$, contribution nulle. Haut et bas ($\Gamma_N$) : $-\kappa\partial_nu=g$, contribution $\int_{\Gamma_N}gv$. Droite ($\Gamma_R$) : contribution $\int_{\Gamma_R}\alpha(u-u_E)v$.<br>
+<b>Résultat</b> : trouver $u\in V_g$ tel que, pour tout $v\in V_0$,
+$$\underbrace{\int_\Omega\kappa\nabla u\cdot\nabla v+\int_{\Gamma_R}\alpha uv}_{a(u,v)}=\underbrace{\int_\Omega fv-\int_{\Gamma_N}gv+\int_{\Gamma_R}\alpha u_Ev}_{L(v)} .$$
+Si $g=0$ : le terme $-\int_{\Gamma_N}gv$ disparaît (rien à coder sur les côtés du haut et du bas). Si $u_D=0$ : $V_g=V_0$ et il n'y a pas de relèvement (aucun $-\mathbb K_{\ell D}U_D$). Unicité : $\Gamma_D\ne\varnothing$ et $\alpha>0$ sur $\Gamma_R$, donc $a$ est coercive.</div></details></div>
+
+<div class="box ds"><div class="lbl">Exercice D — Barre 1D à la main</div>
+$-u''=1$ sur $]0,1[$ ($\kappa=1$, $f=1$), $u(0)=0$. Résoudre pour la condition en $x=1$ : (a) Neumann homogène $-u'(1)=0$ ; (b) Robin $-u'(1)=\alpha(u(1)-u_E)$ avec $\alpha=1$, $u_E=0$ ; (c) que devient (b) quand $\alpha\to\infty$ ? quand $\alpha\to0$ ? Dans chaque cas, calculer les deux flux sortants et vérifier leur somme.
+<details class="sol"><summary>Correction</summary><div>
+Solution générale : $u(x)=-\frac{x^2}2+Ax+B$ ; $u(0)=0\Rightarrow B=0$. Donc $u'(x)=-x+A$, $u(1)=A-\frac12$, $u'(1)=A-1$.<br>
+(a) $-u'(1)=0\Rightarrow A=1$ : $u(x)=x-\frac{x^2}2$, $u(1)=\frac12$.<br>
+(b) $-(A-1)=\alpha(A-\frac12-u_E)\Rightarrow A(1+\alpha)=1+\frac\alpha2+\alpha u_E$, soit pour $\alpha=1$, $u_E=0$ : $A=\frac34$, $u(x)=\frac34x-\frac{x^2}2$, $u(1)=\frac14$.<br>
+(c) $\alpha\to\infty$ : $A\to\frac12+u_E=\frac12$, $u(1)\to u_E=0$ : c'est la solution de <b>Dirichlet</b> $u(0)=u(1)=0$, $u=\frac{x(1-x)}2$. $\alpha\to0$ : $A\to1$ : on retrouve (a), <b>Neumann</b>.<br>
+<b>Flux sortants</b> : en $0$, $-\kappa\partial_nu=+\kappa u'(0)=A$ ; en $1$, $-u'(1)=1-A$. (a) $1$ et $0$ ; (b) $\frac34$ et $\frac14$ (et on a bien $\alpha(u(1)-u_E)=1\times\frac14$ ✔) ; (c) $\frac12$ et $\frac12$. Somme $=1=\int_0^1f$ à chaque fois ✔ : toute la chaleur produite sort, simplement répartie différemment entre les deux bouts selon la condition de droite.</div></details></div>
+
+<div class="box ds"><div class="lbl">Exercice E — Neumann partout : compatibilité</div>
+$-u''=2$ sur $]0,1[$ avec un flux sortant imposé $g_0$ en $x=0$ et $g_1$ en $x=1$. (a) Pour $g_0=g_1=1$, trouver les solutions. (b) Pour $g_0=1$, $g_1=3$ ? (c) Quelle relation entre $g_0$, $g_1$ et $f$ est nécessaire ?
+<details class="sol"><summary>Correction</summary><div>
+$u=-x^2+Ax+B$. Flux sortant en $0$ : $+\kappa u'(0)=A=g_0$. En $1$ : $-u'(1)=2-A=g_1$.<br>
+(a) $g_0=1$ : $A=1$ ; alors $2-A=1=g_1$ ✔. Les solutions sont $u=-x^2+x+B$, <b>pour tout $B$</b> : une infinité (définie à une constante près).<br>
+(b) $g_0=1$ donne $A=1$, mais il faudrait $2-A=3$, donc $A=-1$ : contradiction. <b>Aucune solution</b>.<br>
+(c) En additionnant : $g_0+g_1=A+(2-A)=2=f\cdot L=\int_0^1f$. C'est la <b>condition de compatibilité</b> : flux sortant total $=$ chaleur produite. (Même résultat avec $v=1$ dans la formulation variationnelle.)</div></details></div>
+
+<div class="box ds"><div class="lbl">Exercice F — Le même problème en éléments finis, à la main</div>
+Barre $]0,1[$, $\kappa=1$, $f=0$, 3 éléments ($h=\frac13$, 4 nœuds), $u(0)=20$ (Dirichlet), Robin $\alpha=2$, $u_E=-5$ en $x=1$. (a) Écrire $\mathbb K$ sans condition. (b) Prendre en compte Robin, puis éliminer le nœud 1 et résoudre. (c) Même chose par pénalisation ($\alpha_p=10^8$) : que valent $\mathbb K_{11}$ et $F_1$ ? (d) Flux sortant en $x=0$ et en $x=1$ ; vérifier le bilan.
+<details class="sol"><summary>Correction</summary><div>
+(a) $\mathbb K=3\begin{pmatrix}1&-1&0&0\\-1&2&-1&0\\0&-1&2&-1\\0&0&-1&1\end{pmatrix}$, $F=0$.<br>
+(b) Robin : $\mathbb K_{44}=3+2=5$, $F_4=\alpha u_E=-10$. Élimination du nœud 1 : $\begin{pmatrix}6&-3&0\\-3&6&-3\\0&-3&5\end{pmatrix}U_\ell=\begin{pmatrix}60\\0\\-10\end{pmatrix}$, donc $U=(\frac{130}9,\frac{80}9,\frac{10}3)\approx(14{,}44;\ 8{,}89;\ 3{,}33)$ ; avec $U_1=20$ : le profil est <b>exactement</b> la droite $u=20-\frac{50}3x$ aux nœuds ($\mathbb P_1$ est exact en 1D).<br>
+(c) $\mathbb K_{11}=3+10^8$, $F_1=10^8\times20=2\times10^9$ ; même solution à $10^{-7}$ près.<br>
+(d) Avec $\mathbb K$ sans condition : $q_I=F_I-(\mathbb KU)_I$. En $x=0$ : $0-3(20-\frac{130}9)=-\frac{50}3\approx-16{,}67$ (la chaleur <b>entre</b>). En $x=1$ : Robin, $q=\alpha(u-u_E)=2(\frac{10}3+5)=\frac{50}3\approx+16{,}67$ (elle <b>sort</b>). Somme $=0=\int f$ ✔ (pas de source).</div></details></div>
+
+
+<!-- ------------------------------------------------------------------ -->
+<h3 id="sec-cl-recit">Expliquer avec tes mots : le récit du chapitre</h3>
+<p>Tout ce qui précède est écrit en formules, parce qu'il faut savoir les manipuler. Mais en DS ou à l'oral, on te demandera aussi d'<b>expliquer</b> : « Que représente la condition de Robin ? », « Pourquoi Dirichlet est-elle essentielle ? ». Cette partie est faite pour ça : <b>des phrases complètes</b>, que tu peux presque réciter, puis des questions de cours avec une réponse rédigée, et un petit outil pour t'entraîner.</p>
+<div class="box key"><div class="lbl">Le récit en deux minutes (à raconter sans aucune formule)</div>
+<p><b>Le point de départ.</b> On veut connaître la température dans un objet. À l'intérieur, la chaleur se déplace du chaud vers le froid, et des sources peuvent en produire : cela donne l'équation de la chaleur. Mais cette équation <b>ne suffit pas</b> : elle admet une infinité de solutions, parce qu'elle ne dit rien de ce qui se passe <b>à la frontière</b>. Il faut donc décrire, en chaque point du bord, le contact entre l'objet et le monde extérieur. Et il n'y a que trois façons de le faire.</p>
+<p><b>Dirichlet : on connaît la température du bord.</b> Le bord est collé à un thermostat, un radiateur, de la glace fondante. On <b>impose la valeur</b>. En échange, on ne connaît plus la quantité de chaleur qui traverse le bord : c'est un résultat du calcul.</p>
+<p><b>Neumann : on connaît la chaleur qui traverse le bord.</b> Le cas le plus courant est zéro : un mur parfaitement isolant, ou un plan de symétrie. On <b>impose le flux</b>. En échange, on ne connaît plus la température du bord : c'est un résultat.</p>
+<p><b>Robin : le bord échange avec l'extérieur.</b> C'est le cas d'un mur qui donne sur l'air du dehors : plus le bord est chaud par rapport à l'extérieur, plus il perd de chaleur. On impose que le flux soit <b>proportionnel à l'écart de température</b>. C'est la condition la plus réaliste, et elle contient les deux autres comme cas limites : un coefficient d'échange nul donne un isolant parfait (Neumann), un coefficient d'échange énorme colle le bord à la température extérieure (Dirichlet).</p>
+<p><b>Dans la méthode des éléments finis.</b> On multiplie l'équation par une fonction test et on intègre par parties : il apparaît un <b>terme de bord</b> qui contient justement le flux. C'est là que les conditions interviennent. Pour Neumann et Robin, le flux est connu ou s'exprime avec l'inconnue : on le remplace, et la condition <b>entre toute seule</b> dans la formulation (on l'appelle <b>naturelle</b>). Pour Dirichlet, le flux est inconnu : on s'en débarrasse en prenant des fonctions test <b>nulles</b> sur ce bord, et on impose la valeur directement dans l'espace où l'on cherche la solution (on l'appelle <b>essentielle</b>).</p>
+<p><b>Dans le programme.</b> Neumann et Robin ajoutent de petits termes de bord à la matrice et au second membre, calculés arête par arête (rien du tout pour un bord isolé). Dirichlet s'impose en éliminant les nœuds concernés, en remplaçant leurs équations, ou, le plus simplement, par <b>pénalisation</b> : on le traite comme un Robin avec un coefficient gigantesque.</p>
+<p><b>Pour que le problème ait une solution unique</b>, il faut au moins un bord de Dirichlet ou de Robin. Avec du Neumann partout, la solution n'est définie qu'à une constante près, et il faut en plus que toute la chaleur produite à l'intérieur sorte par le bord.</p></div>
+
+<div class="box ex"><div class="lbl">Comment construire une bonne réponse à une question de cours (4 temps)</div>
+<ol style="margin:.3em 0 0">
+<li><b>Définir</b> en une phrase : « La condition de ... impose ... sur ... ».</li>
+<li><b>Donner le sens physique</b> avec un exemple : un thermostat, un mur isolé, un mur donnant sur l'air.</li>
+<li><b>Écrire la formule</b> et dire ce que représente <i>chaque lettre</i> (un correcteur aime qu'on nomme $u_D$, $g$, $\alpha$, $u_E$, $\vec n$).</li>
+<li><b>Conclure sur la conséquence</b> : où elle entre dans la formulation variationnelle ou dans la matrice, ce qui est connu et ce qui devient inconnu, un cas limite ou un piège.</li>
+</ol>
+<p style="margin-bottom:0">Une réponse qui ne contient que la formule est incomplète ; une réponse qui ne contient que du sens physique l'est aussi. <b>Les deux ensemble, avec les bons mots</b>, c'est la note maximale.</p></div>
+
+<h4>Le vocabulaire à employer (et ce qu'il veut dire)</h4>
+<div class="tw"><table>
+<tr><th>Mot</th><th>Ce qu'il veut dire, en phrase</th></tr>
+<tr><td><b>Condition aux limites</b> (CL)</td><td>Ce qu'on impose sur le <i>bord</i> du domaine pour que la solution soit unique : elle décrit le contact avec l'extérieur.</td></tr>
+<tr><td><b>Dirichlet</b></td><td>On impose la <i>valeur</i> de la solution au bord.</td></tr>
+<tr><td><b>Neumann</b></td><td>On impose la <i>dérivée normale</i>, c'est-à-dire le <i>flux</i>, au bord. Homogène : flux nul.</td></tr>
+<tr><td><b>Robin</b> (ou Fourier, ou condition mixte)</td><td>On impose une <i>relation</i> entre la valeur et le flux : le flux est proportionnel à l'écart avec l'extérieur.</td></tr>
+<tr><td><b>Flux sortant</b></td><td>La chaleur qui quitte le domaine par le bord, par seconde et par m² ; positif si elle sort, négatif si elle entre.</td></tr>
+<tr><td><b>Normale sortante</b></td><td>Le vecteur unitaire perpendiculaire au bord et dirigé vers l'extérieur ; c'est lui qui fixe tous les signes.</td></tr>
+<tr><td><b>Forme forte / forme faible</b></td><td>Forme forte : l'équation et les conditions telles quelles. Forme faible (variationnelle) : l'équation « testée » contre toutes les fonctions test, avec une dérivée de moins sur $u$.</td></tr>
+<tr><td><b>Fonction test</b></td><td>Une fonction arbitraire par laquelle on multiplie l'équation avant d'intégrer ; elle sert à « tester » l'équation partout.</td></tr>
+<tr><td><b>Terme de bord</b></td><td>Ce qui reste sur le bord après l'intégration par parties ; il contient le flux, donc les conditions aux limites.</td></tr>
+<tr><td><b>Condition essentielle</b></td><td>Imposée <i>dans l'espace</i> de recherche (Dirichlet) : elle ne se lit pas dans $a$ ni $L$.</td></tr>
+<tr><td><b>Condition naturelle</b></td><td>Qui apparaît <i>toute seule</i> dans $a$ et $L$ par l'intégration par parties (Neumann, Robin).</td></tr>
+<tr><td><b>Coercive</b></td><td>La forme $a(v,v)$ est « assez positive » : elle contrôle la taille de $v$. C'est ce qui garantit une solution unique.</td></tr>
+<tr><td><b>Pénalisation</b></td><td>Imposer Dirichlet de façon approchée avec un Robin dont le coefficient $\alpha$ est énorme.</td></tr>
+</table></div>
+
+<div class="box def"><div class="lbl">Trois images à garder en tête</div>
+<ul style="margin:.3em 0 0">
+<li><b>Le thermostat</b> (Dirichlet) : quelqu'un maintient le bord à la température voulue, quoi qu'il en coûte en chaleur. On connaît le résultat voulu, pas l'effort demandé.</li>
+<li><b>Le mur isolé</b> (Neumann homogène) : la chaleur arrive au bord et ne peut pas passer ; la température s'« écrase » contre le mur et y arrive à plat, avec une tangente horizontale.</li>
+<li><b>Le ressort</b> (Robin) : le bord est accroché à la température extérieure par un ressort. Ressort mou : le bord fait ce qu'il veut (isolé). Ressort très raide : le bord est collé à l'extérieur (thermostat). Entre les deux : un compromis, et le flux est la force du ressort.</li>
+</ul></div>
+
+<!-- ------------------------------------------------------------------ -->
+<h3 id="sec-cl-questions">Questions de cours rédigées</h3>
+<p>Chaque question est suivie d'une <b>réponse type en phrases</b>, de <b>mots-clés à placer</b> et de ce que le correcteur guette. <b>Fais comme en vrai :</b> lis la question, réponds d'abord à voix haute ou sur une feuille, <i>puis seulement</i> ouvre la réponse. Si tu n'arrives pas à t'expliquer, c'est qu'il faut relire la partie correspondante du chapitre.</p>
+<div class="box plain"><div class="lbl">S'entraîner à l'oral</div>
+<div id="clquiz" class="clquiz"></div></div>
+
+<div class="cq"><h4 class="cqt"><span>1</span>À quoi servent les conditions aux limites ? Pourquoi l'équation de la chaleur ne suffit-elle pas ?</h4>
+<details class="sol"><summary>Réponse rédigée</summary><div>
+<p class="rep">L'équation $-\mathrm{div}(\kappa\nabla u)=f$ décrit ce qui se passe <b>à l'intérieur</b> du domaine : comment la chaleur se diffuse et où elle est produite. Mais elle admet une <b>infinité de solutions</b>. Sur une barre, par exemple, $-u''=0$ donne toutes les droites $u=Ax+B$ : deux constantes restent libres. Pour choisir parmi ces solutions, il faut dire ce qui se passe à la <b>frontière</b>, c'est-à-dire comment l'objet est en contact avec l'extérieur. La règle est de donner, en <b>chaque point du bord, une et une seule condition</b> ; sur une barre cela fait deux conditions, une par bout, qui fixent les deux constantes. Physiquement, les conditions aux limites <b>représentent le monde extérieur</b> : un thermostat, un isolant, l'air ambiant. À équation identique, changer la condition change complètement la solution.</p>
+<p class="mots"><b>Mots-clés :</b> infinité de solutions · frontière · une condition par point du bord · contact avec l'extérieur.</p>
+<p class="piege"><b>Piège :</b> ne pas réduire les CL à « on donne la valeur au bord » : cela ne décrit que Dirichlet.</p></div></details></div>
+
+<div class="cq"><h4 class="cqt"><span>2</span>Qu'est-ce que la normale sortante, la dérivée normale et le flux sortant ? Pourquoi le signe ?</h4>
+<details class="sol"><summary>Réponse rédigée</summary><div>
+<p class="rep">La <b>normale sortante</b> $\vec n$ est le vecteur de longueur 1, perpendiculaire au bord, qui pointe vers l'<b>extérieur</b> du domaine. La <b>dérivée normale</b> $\partial_nu=\nabla u\cdot\vec n$ mesure de combien la température varie quand on traverse le bord vers l'extérieur. La loi de Fourier dit que la chaleur circule du chaud vers le froid : $\vec q=-\kappa\nabla u$. La chaleur qui <b>sort</b> du domaine, par seconde et par mètre carré, est la composante de $\vec q$ selon $\vec n$, soit $-\kappa\,\partial_nu$ : c'est le <b>flux sortant</b>. Il est positif quand la chaleur sort et négatif quand elle entre. Sur une barre $]0,L[$, la normale vaut $-1$ en $x=0$ et $+1$ en $x=L$ ; le flux sortant vaut donc $+\kappa u'(0)$ à gauche et $-\kappa u'(L)$ à droite. Un même flux physique qui traverse la barre de gauche à droite est donc <b>négatif à gauche</b> (il entre) et <b>positif à droite</b> (il sort).</p>
+<p class="mots"><b>Mots-clés :</b> vers l'extérieur · produit scalaire avec le gradient · loi de Fourier · positif = la chaleur sort.</p>
+<p class="piege"><b>Piège :</b> oublier que la normale en $x=0$ est $-1$ et se tromper de signe sur le flux.</p></div></details></div>
+
+<div class="cq"><h4 class="cqt"><span>3</span>Expliquer la condition de Dirichlet.</h4>
+<details class="sol"><summary>Réponse rédigée</summary><div>
+<p class="rep">La condition de Dirichlet <b>impose la valeur</b> de la solution sur une partie $\Gamma_D$ du bord : $u=u_D$, où $u_D$ est une donnée (un nombre ou une fonction). Physiquement, le bord est <b>maintenu à une température connue</b> : un contact avec un thermostat, un radiateur réglé, de la glace fondante, ou même un mur si mince qu'il ne s'oppose à rien. Quand on impose la valeur, on <b>ne connaît pas</b> le flux qui traverse le bord : c'est un <b>résultat du calcul</b>, qu'on retrouve après coup. On résume : <i>valeur fixée, pente libre</i>. Elle est dite <b>homogène</b> si $u_D=0$. Du point de vue de la méthode, c'est une condition <b>essentielle</b> : on l'impose dans l'espace où l'on cherche $u$, et les fonctions test s'annulent sur $\Gamma_D$.</p>
+<p class="mots"><b>Mots-clés :</b> valeur imposée · thermostat · flux inconnu (réaction) · homogène · essentielle.</p>
+<p class="piege"><b>Piège :</b> « Dirichlet homogène » veut dire <i>température</i> nulle au bord, pas <i>flux</i> nul (ça, c'est Neumann).</p></div></details></div>
+
+<div class="cq"><h4 class="cqt"><span>4</span>Expliquer la condition de Neumann. Que signifie « Neumann homogène » ?</h4>
+<details class="sol"><summary>Réponse rédigée</summary><div>
+<p class="rep">La condition de Neumann <b>impose le flux</b> de chaleur qui traverse le bord : $-\kappa\,\partial_nu=g$ sur $\Gamma_N$, où $g$ est le flux sortant imposé, en W/m². Si $g>0$, on retire de la chaleur au domaine ; si $g<0$, on lui en injecte (un panneau chauffant, le soleil absorbé). Quand $g=0$, on parle de Neumann <b>homogène</b> : <b>aucune chaleur ne traverse</b> le bord, c'est un <b>mur parfaitement isolant</b>. La même condition s'utilise aussi sur un <b>plan de symétrie</b> : si la solution est symétrique, la température ne peut pas varier en traversant le plan, donc la dérivée normale est nulle, et on peut ne mailler que la moitié du domaine. Ici c'est la <b>température du bord</b> qui est inconnue, et la <b>pente</b> qui est imposée. C'est une condition <b>naturelle</b> : elle apparaît toute seule dans le second membre de la formulation variationnelle, avec le terme $-\int_{\Gamma_N}g\,v$, et elle ne demande <b>aucun terme</b> quand $g=0$.</p>
+<p class="mots"><b>Mots-clés :</b> flux imposé · isolant · symétrie · température libre · naturelle · terme nul si $g=0$.</p>
+<p class="piege"><b>Piège :</b> le signe du terme $-\int gv$ ; $g$ est un flux <i>sortant</i>, donc $g>0$ agit comme un puits de chaleur.</p></div></details></div>
+
+<div class="cq"><h4 class="cqt"><span>5</span>Expliquer la condition de Robin et ses cas limites.</h4>
+<details class="sol"><summary>Réponse rédigée</summary><div>
+<p class="rep">La condition de Robin (ou de Fourier) s'écrit $-\kappa\,\partial_nu=\alpha\,(u-u_E)$ : le flux qui sort par le bord est <b>proportionnel à l'écart</b> entre la température du bord $u$ et la température extérieure $u_E$. Le coefficient $\alpha\ge0$, le <b>facteur de transfert</b> (en W/m²/K), dit à quel point la chaleur s'échappe facilement. Si le bord est plus chaud que l'extérieur, de la chaleur sort ; s'il est à la même température, plus rien ne circule. C'est une condition <b>mixte</b> : ni la valeur ni la pente ne sont fixées, seulement une <b>relation</b> entre elles. Elle a deux cas limites. Quand $\alpha\to0$, le flux tend vers zéro : le bord est <b>isolé</b>, on retrouve <b>Neumann homogène</b>. Quand $\alpha\to+\infty$, l'écart $u-u_E=-\frac\kappa\alpha\partial_nu$ tend vers zéro : le bord prend la température extérieure, on retrouve <b>Dirichlet</b> $u=u_E$. On peut se la représenter comme un <b>ressort</b> qui accroche le bord à $u_E$, de raideur $\alpha$. C'est une condition naturelle, qui apparaît à la fois dans $a$ et dans $L$.</p>
+<p class="mots"><b>Mots-clés :</b> flux proportionnel à l'écart · facteur de transfert · condition mixte · $\alpha\to0$ Neumann · $\alpha\to\infty$ Dirichlet · ressort.</p>
+<p class="piege"><b>Piège :</b> inverser les deux limites. Mur très épais = $\alpha$ petit = isolant = Neumann ; mur très mince = $\alpha$ grand = Dirichlet.</p></div></details></div>
+
+<div class="cq"><h4 class="cqt"><span>6</span>D'où vient la condition de Robin ? (le modèle du mur)</h4>
+<details class="sol"><summary>Réponse rédigée</summary><div>
+<p class="rep">On ne veut pas mailler ce qu'il y a derrière le bord, par exemple un mur. On le remplace par un modèle. Dans un mur homogène d'épaisseur $e$, sans source, la température vérifie $u''=0$ : elle est <b>affine</b>. Si le côté intérieur est à la température $u$ et le côté extérieur à $u_E$, le profil est une droite de pente $(u_E-u)/e$. D'après la loi de Fourier, le flux qui traverse le mur vaut donc $\kappa\,(u-u_E)/e$. On pose $\alpha=\kappa/e$, aussi égal à $1/R$ où $R=e/\kappa$ est la <b>résistance thermique</b> du mur. Le flux sortant s'écrit alors $\alpha(u-u_E)$ : c'est <b>exactement</b> la condition de Robin. L'avantage est de remplacer tout le mur par une condition sur le bord. Un mur épais ou isolant (grand $R$) donne un petit $\alpha$ et peu de pertes ; plusieurs couches s'additionnent comme des résistances en série.</p>
+<p class="mots"><b>Mots-clés :</b> mur d'épaisseur $e$ · profil affine · loi de Fourier · $\alpha=\kappa/e=1/R$ · résistance thermique.</p>
+<p class="piege"><b>Piège :</b> donner la formule de $\alpha$ sans dire d'où elle vient (le profil linéaire dans le mur).</p></div></details></div>
+
+<div class="cq"><h4 class="cqt"><span>7</span>Quelle différence entre une condition essentielle et une condition naturelle ?</h4>
+<details class="sol"><summary>Réponse rédigée</summary><div>
+<p class="rep">Quand on établit la formulation variationnelle, l'intégration par parties laisse un <b>terme de bord</b> qui contient le flux $-\kappa\partial_nu$. Pour Neumann et Robin, ce flux est <b>connu</b> ou s'écrit avec l'inconnue : on le remplace, et la condition <b>entre toute seule</b> dans $a$ et $L$, sans rien imposer sur les espaces. On dit qu'elle est <b>naturelle</b>. Pour Dirichlet, au contraire, on connaît la valeur mais <b>pas le flux</b> : on ne peut pas le remplacer. On est obligé d'<b>imposer la condition à la main</b>, dans l'espace où l'on cherche $u$ ($u=u_D$ sur $\Gamma_D$), et de choisir des fonctions test nulles sur $\Gamma_D$ pour que le terme inconnu disparaisse. On dit qu'elle est <b>essentielle</b>. Une façon rapide de trancher : « le flux est-il connu ? » Oui : naturelle ; non : essentielle.</p>
+<p class="mots"><b>Mots-clés :</b> terme de bord · flux connu ou inconnu · dans l'espace · dans $a$ et $L$.</p>
+<p class="piege"><b>Piège :</b> dire que Neumann « n'est pas imposée » : elle l'est, mais par la formulation elle-même.</p></div></details></div>
+
+<div class="cq"><h4 class="cqt"><span>8</span>Pourquoi prend-on des fonctions test nulles sur le bord de Dirichlet ?</h4>
+<details class="sol"><summary>Réponse rédigée</summary><div>
+<p class="rep">Après l'intégration par parties, il reste sur le bord de Dirichlet l'intégrale $\int_{\Gamma_D}\kappa\,\partial_nu\;v\,dS$. Sur ce bord, on connaît la valeur de $u$ mais <b>pas son flux</b> $\kappa\partial_nu$ : on ne sait pas calculer cette intégrale. L'idée est de <b>choisir les fonctions test</b> de façon qu'elle soit nulle : on prend $v=0$ sur $\Gamma_D$, et le terme inconnu <b>disparaît</b>. On obtient ainsi deux espaces : l'inconnue vit dans $V_g$ (les fonctions qui valent $u_D$ sur $\Gamma_D$) et les fonctions test dans $V_0$ (celles qui y valent $0$). Ces deux espaces ne coïncident que si $u_D=0$. On a donc <b>utilisé la liberté qu'on a sur $v$</b> pour éliminer ce qu'on ne connaît pas.</p>
+<p class="mots"><b>Mots-clés :</b> flux inconnu · terme de bord nul · $V_g$ et $V_0$ · liberté sur $v$.</p>
+<p class="piege"><b>Piège :</b> croire que la <i>solution</i> doit être nulle au bord : seules les fonctions <i>test</i> le sont.</p></div></details></div>
+
+<div class="cq"><h4 class="cqt"><span>9</span>Expliquer comment on obtient la formulation variationnelle avec les trois conditions.</h4>
+<details class="sol"><summary>Réponse rédigée</summary><div>
+<p class="rep">On part de l'équation $-\mathrm{div}(\kappa\nabla u)=f$ dans $\Omega$ et on la <b>multiplie par une fonction test</b> $v$, nulle sur le bord de Dirichlet, puis on <b>intègre</b> sur $\Omega$. On applique la <b>formule de Green</b> (l'intégration par parties en plusieurs variables) : la dérivée seconde de $u$ disparaît, il reste l'intégrale de $\kappa\nabla u\cdot\nabla v$ et un <b>terme de bord</b> $\int_{\partial\Omega}(-\kappa\partial_nu)\,v$, où l'on reconnaît le flux sortant. On découpe alors ce terme sur les trois morceaux du bord. Sur $\Gamma_D$, il est <b>nul</b> parce que $v=0$. Sur $\Gamma_N$, le flux vaut $g$ : on obtient $\int_{\Gamma_N}gv$, une donnée, qui passe au second membre avec un signe moins. Sur $\Gamma_R$, le flux vaut $\alpha(u-u_E)$ : le morceau $\int\alpha uv$ reste à gauche (c'est un terme en l'inconnue) et le morceau $\int\alpha u_Ev$ passe à droite. On range : <b>l'inconnue à gauche</b>, dans $a(u,v)$ ; <b>les données à droite</b>, dans $L(v)$. Chaque condition se retrouve ainsi à sa place : Dirichlet dans les espaces, Neumann dans $L$, Robin dans $a$ et $L$.</p>
+<p class="mots"><b>Mots-clés :</b> multiplier · intégrer · Green · terme de bord · découper sur $\Gamma_D$, $\Gamma_N$, $\Gamma_R$ · inconnue à gauche, données à droite.</p>
+<p class="piege"><b>Piège :</b> oublier de dire que $v$ est nulle sur $\Gamma_D$ ; sans cela, le terme de bord de Dirichlet ne disparaît pas.</p></div></details></div>
+
+<div class="cq"><h4 class="cqt"><span>10</span>Que se passe-t-il quand on met une condition de Neumann sur tout le bord ?</h4>
+<details class="sol"><summary>Réponse rédigée</summary><div>
+<p class="rep">Il y a <b>deux difficultés</b>. D'abord, la solution n'est <b>pas unique</b> : si $u$ convient, $u+c$ convient aussi pour toute constante $c$, puisque seule la dérivée de $u$ intervient au bord et dans l'équation. Dans le système, cela se voit par $\mathbb K\,\mathbf 1=0$ : la matrice de rigidité est <b>singulière</b>, ses lignes somment à zéro. Ensuite, il faut une <b>condition de compatibilité</b> : en prenant $v=1$ dans la formulation, on trouve que $\int_\Omega f=\int_{\partial\Omega}g$, c'est-à-dire que la <b>chaleur produite à l'intérieur doit être égale à celle qui sort</b>. Sinon, le régime stationnaire n'existe pas : la température monterait indéfiniment. Pour rendre le problème bien posé, il suffit d'ajouter <b>un point de Dirichlet</b> ou <b>un morceau de Robin</b>.</p>
+<p class="mots"><b>Mots-clés :</b> à une constante près · matrice singulière · $\mathbb K\mathbf1=0$ · compatibilité $\int f=\int g$ · chaleur produite = chaleur évacuée.</p>
+<p class="piege"><b>Piège :</b> donner l'unicité sans mentionner que, sans la compatibilité, il n'y a même pas d'existence.</p></div></details></div>
+
+<div class="cq"><h4 class="cqt"><span>11</span>Comment impose-t-on la condition de Dirichlet dans le système linéaire ? Comparer les méthodes.</h4>
+<details class="sol"><summary>Réponse rédigée</summary><div>
+<p class="rep">Dirichlet fixe des <b>inconnues</b> : $U_I=u_D$ pour les nœuds du bord concernés. Il y a trois méthodes classiques. L'<b>élimination</b> retire ces nœuds des inconnues : on résout seulement pour les nœuds libres, et les valeurs imposées passent au second membre par le terme $-\mathbb K_{\ell D}U_D$. C'est exact, le système est plus petit, symétrique et bien conditionné, mais il faut renuméroter. Le <b>remplacement de ligne</b> remplace l'équation du nœud imposé par « $U_I=u_D$ » : c'est exact et simple, mais on perd la symétrie de la matrice. La <b>pénalisation</b> traite Dirichlet comme un Robin avec un coefficient $\alpha_p$ énorme : on ajoute $\alpha_p$ à la diagonale et $\alpha_pu_D$ au second membre. C'est la plus simple à coder, elle garde la taille et la symétrie, mais elle est <b>approchée</b> (l'écart vaut environ flux$/\alpha_p$) et dégrade le <b>conditionnement</b>. C'est celle que l'on utilise dans le TP, avec $\alpha_p=10^8$.</p>
+<p class="mots"><b>Mots-clés :</b> élimination · $-\mathbb K_{\ell D}U_D$ · remplacement de ligne · pénalisation · symétrie · conditionnement.</p>
+<p class="piege"><b>Piège :</b> oublier le terme $-\mathbb K_{\ell D}U_D$ (ou $\alpha_pu_D$) : on impose alors $u_D=0$ au lieu de $u_D$.</p></div></details></div>
+
+<div class="cq"><h4 class="cqt"><span>12</span>Comment Neumann et Robin se retrouvent-elles dans la matrice et le second membre ?</h4>
+<details class="sol"><summary>Réponse rédigée</summary><div>
+<p class="rep">Elles s'ajoutent par un troisième type de terme dans l'assemblage, après les termes volumiques des triangles : les termes de <b>bord</b>, calculés <b>arête par arête</b> sur les arêtes du bord concerné. Pour une arête de longueur $L_a$ en Robin, on ajoute à la matrice le bloc $\frac{\alpha L_a}6\bigl(\begin{smallmatrix}2&1\\1&2\end{smallmatrix}\bigr)$ sur les deux sommets de l'arête, et on ajoute $\alpha u_E\frac{L_a}2$ à chacun de ces deux sommets dans le second membre. Pour Neumann avec un flux $g$, il n'y a <b>rien à ajouter à la matrice</b>, et on ajoute $-g\frac{L_a}2$ à chaque sommet dans le second membre. Pour Neumann <b>homogène</b>, on ne fait rien du tout, ce qui explique qu'on saute ces arêtes dans le programme. Les nombres $\frac{L_a}6$ et $\frac{L_a}2$ viennent des intégrales des fonctions chapeaux sur l'arête : $\int\psi_i\psi_j$ et $\int\psi_i$.</p>
+<p class="mots"><b>Mots-clés :</b> termes de bord · arête par arête · $\frac{\alpha L}6(2,1;1,2)$ · $\alpha u_E\frac L2$ · $-g\frac L2$ · Neumann homogène : rien.</p>
+<p class="piege"><b>Piège :</b> mettre le terme de Neumann dans la matrice au lieu du second membre.</p></div></details></div>
+
+<div class="cq"><h4 class="cqt"><span>13</span>Pourquoi la pénalisation marche-t-elle, et comment choisir le coefficient ?</h4>
+<details class="sol"><summary>Réponse rédigée</summary><div>
+<p class="rep">La pénalisation traite Dirichlet comme une condition de Robin dont le facteur de transfert $\alpha_p$ est <b>gigantesque</b>. La condition de Robin s'écrit $u-u_D=-\frac\kappa{\alpha_p}\partial_nu$ : si $\alpha_p$ est très grand et si le flux reste d'ordre un, le membre de droite est minuscule, donc $u\approx u_D$. Dans le système, la ligne du nœud devient $(\mathbb K_{II}+\alpha_p)U_I+\dots=F_I+\alpha_pu_D$ : le terme en $\alpha_p$ domine tout le reste et force $U_I\approx u_D$. Le choix de $\alpha_p$ est un <b>compromis</b>. S'il est <b>trop petit</b>, la valeur imposée est mal respectée, l'erreur vaut environ flux$/\alpha_p$ et peut dominer l'erreur de maillage, ce qui fait stagner la convergence. S'il est <b>trop grand</b>, le conditionnement de la matrice est de l'ordre de $\alpha_p$ et on perd des chiffres significatifs. Un choix habituel est $\alpha_p=10^8$ en double précision.</p>
+<p class="mots"><b>Mots-clés :</b> Robin avec $\alpha$ énorme · terme dominant · erreur $\approx$ flux$/\alpha_p$ · conditionnement $\approx\alpha_p$ · compromis.</p>
+<p class="piege"><b>Piège :</b> croire que « plus grand » est toujours mieux : au-delà d'un seuil, on dégrade la précision.</p></div></details></div>
+
+<div class="cq"><h4 class="cqt"><span>14</span>À quelle condition le problème est-il bien posé ? Pourquoi Robin aide-t-elle ?</h4>
+<details class="sol"><summary>Réponse rédigée</summary><div>
+<p class="rep">On dit qu'un problème est <b>bien posé</b> s'il a une solution et une seule. Pour la formulation variationnelle, c'est le théorème de <b>Lax–Milgram</b> qui l'assure, à condition que la forme $a$ soit <b>continue</b> et <b>coercive</b>, et que $L$ soit continue. La coercivité signifie que $a(v,v)$ est « assez grand » pour contrôler la taille de $v$ : elle empêche qu'une fonction non nulle ait une énergie nulle. Ici $a(v,v)=\int\kappa|\nabla v|^2+\int_{\Gamma_R}\alpha v^2$ est positive, et elle ne s'annule que pour une fonction constante qui est aussi nulle sur $\Gamma_R$ (s'il y a du Robin) ou sur $\Gamma_D$ (s'il y a du Dirichlet). Donc <b>dès qu'il y a un morceau de Dirichlet, ou un morceau de Robin avec $\alpha>0$</b>, $a$ est coercive et la solution est unique. C'est pour cela que la condition de Robin « aide » : le terme $\int\alpha uv$ est positif et supprime la possibilité d'une solution constante parasite. Avec du Neumann partout, la coercivité tombe : d'où la perte d'unicité.</p>
+<p class="mots"><b>Mots-clés :</b> Lax–Milgram · continue et coercive · énergie nulle seulement pour la constante · Dirichlet ou Robin ($\alpha>0$).</p>
+<p class="piege"><b>Piège :</b> oublier $\alpha\ge\alpha_0>0$ : un Robin avec $\alpha=0$ est un Neumann et ne rend rien coercif.</p></div></details></div>
+
+<div class="cq"><h4 class="cqt"><span>15</span>Quelle est la différence entre « Dirichlet homogène » et « Neumann homogène » ?</h4>
+<details class="sol"><summary>Réponse rédigée</summary><div>
+<p class="rep">Les deux sont « homogènes » parce que la donnée est nulle, mais elle ne porte pas sur la même grandeur. <b>Dirichlet homogène</b> signifie $u=0$ : c'est la <b>température du bord</b> qui est nulle ; le bord est maintenu à zéro et un flux de chaleur le traverse en général (sa valeur est un résultat). <b>Neumann homogène</b> signifie $\partial_nu=0$ : c'est le <b>flux</b> qui est nul ; le bord est isolé, aucune chaleur ne le traverse, et sa température est quelconque (un résultat). Dans la formulation variationnelle, Dirichlet homogène restreint les espaces ($V_g=V_0$, fonctions nulles au bord) alors que Neumann homogène <b>ne change rien</b> : aucun terme à ajouter. Dans le programme, la première demande de traiter les nœuds du bord, la seconde de <b>ne rien faire</b>.</p>
+<p class="mots"><b>Mots-clés :</b> $u=0$ contre $\partial_nu=0$ · température nulle contre flux nul · espace restreint contre aucun terme.</p>
+<p class="piege"><b>Piège :</b> c'est la confusion la plus fréquente à l'oral ; commence toujours par dire <i>ce qui est nul</i>.</p></div></details></div>
+
+<h4>Questions éclair (réponse en une phrase)</h4>
+<p>Pour t'entraîner à la rapidité : réponds mentalement, puis ouvre.</p>
+<ul class="eclair">
+<li><details class="sol"><summary>Quelle condition impose la température ?</summary><div>Dirichlet.</div></details></li>
+<li><details class="sol"><summary>Quelle condition impose le flux ?</summary><div>Neumann (et Robin impose une relation entre flux et température).</div></details></li>
+<li><details class="sol"><summary>Que vaut le flux sur un bord isolé ?</summary><div>Zéro : $-\kappa\partial_nu=0$, Neumann homogène.</div></details></li>
+<li><details class="sol"><summary>Quelle condition se met dans l'espace de l'inconnue ?</summary><div>Dirichlet (condition essentielle).</div></details></li>
+<li><details class="sol"><summary>Dans quel membre apparaît le terme de Neumann ?</summary><div>Dans le second membre $L(v)$, sous la forme $-\int_{\Gamma_N}gv$.</div></details></li>
+<li><details class="sol"><summary>Dans quel(s) membre(s) apparaît le terme de Robin ?</summary><div>Dans les deux : $\int\alpha uv$ dans $a$ et $\int\alpha u_Ev$ dans $L$.</div></details></li>
+<li><details class="sol"><summary>Que devient Robin quand $\alpha\to\infty$ ? quand $\alpha\to0$ ?</summary><div>Dirichlet $u=u_E$ ; Neumann homogène.</div></details></li>
+<li><details class="sol"><summary>Quel est le signe de la normale en $x=0$ sur une barre ?</summary><div>$-1$ (elle pointe hors de la barre, vers la gauche).</div></details></li>
+<li><details class="sol"><summary>Pourquoi la matrice est-elle singulière avec du Neumann partout ?</summary><div>Les constantes sont dans son noyau : $\mathbb K\mathbf1=0$.</div></details></li>
+<li><details class="sol"><summary>Quelle condition faut-il sur $f$ et $g$ avec du Neumann partout ?</summary><div>$\int_\Omega f=\int_{\partial\Omega}g$ : la chaleur produite égale la chaleur évacuée.</div></details></li>
+<li><details class="sol"><summary>Comment s'écrit la pénalisation d'un nœud $I$ ?</summary><div>$\mathbb K_{II}\mathrel{+}=\alpha_p$ et $F_I\mathrel{+}=\alpha_pu_D$, avec $\alpha_p$ très grand (par exemple $10^8$).</div></details></li>
+<li><details class="sol"><summary>Que représente $\alpha=\kappa/e$ ?</summary><div>La conductance du mur ($=1/R$) : sa capacité à laisser passer la chaleur.</div></details></li>
+<li><details class="sol"><summary>Que signifie « une condition naturelle » ?</summary><div>Elle apparaît toute seule dans $a$ et $L$ par l'intégration par parties, sans rien imposer sur les espaces.</div></details></li>
+</ul>
+
+<h4>Formulations à employer, formulations à éviter</h4>
+<div class="tw"><table>
+<tr><th>À éviter</th><th>À dire à la place</th></tr>
+<tr><td>« Dirichlet donne la dérivée au bord. »</td><td>« Dirichlet donne la <b>valeur</b> de $u$ au bord ; c'est Neumann qui donne la dérivée normale. »</td></tr>
+<tr><td>« Neumann, c'est quand $u=0$. »</td><td>« Neumann <b>homogène</b>, c'est quand le <b>flux</b> est nul : le bord est isolé. »</td></tr>
+<tr><td>« Robin, c'est un mélange. »</td><td>« Robin impose une <b>relation linéaire</b> entre la valeur et le flux : flux = $\alpha\times$ (écart avec l'extérieur). »</td></tr>
+<tr><td>« Les CL donnent la solution au bord. »</td><td>« Les CL décrivent le <b>contact avec l'extérieur</b> et rendent la solution <b>unique</b>. »</td></tr>
+<tr><td>« On annule le bord pour simplifier. »</td><td>« On prend $v=0$ sur $\Gamma_D$ pour faire <b>disparaître le terme de bord dont le flux est inconnu</b>. »</td></tr>
+<tr><td>« Dirichlet et Neumann s'ajoutent pareil dans la matrice. »</td><td>« Dirichlet <b>change le système</b> (élimination, ligne ou pénalisation) ; Neumann et Robin <b>ajoutent des termes de bord</b>. »</td></tr>
+<tr><td>« Plus $\alpha_p$ est grand, mieux c'est. »</td><td>« $\alpha_p$ grand rend Dirichlet plus exact mais <b>dégrade le conditionnement</b> : c'est un compromis. »</td></tr>
+</table></div>
+<!-- ------------------------------------------------------------------ -->
+<h3 id="sec-cl-retenir">À retenir : Dirichlet, Neumann, Robin</h3>
+<div class="box key"><div class="lbl">Les 10 phrases à savoir (et à pouvoir justifier)</div>
+<ol style="margin:.3em 0 0">
+<li>Une condition, et une seule, en chaque point du bord : $\Gamma=\Gamma_D\cup\Gamma_N\cup\Gamma_R$.</li>
+<li>$\vec n$ pointe vers l'<b>extérieur</b> ; le flux sortant est $-\kappa\,\partial_nu$ ; en 1D : $n=-1$ en $0$, $+1$ en $L$.</li>
+<li><b>Dirichlet</b> $u=u_D$ : valeur imposée, flux inconnu. <b>Essentielle</b> : dans $V_g$, avec $v=0$ sur $\Gamma_D$ (tests dans $V_0$).</li>
+<li><b>Neumann</b> $-\kappa\partial_nu=g$ : flux imposé ($g=0$ : isolé ou symétrie). <b>Naturelle</b> : $L(v)\ni-\int_{\Gamma_N}gv$.</li>
+<li><b>Robin</b> $-\kappa\partial_nu=\alpha(u-u_E)$ : $\alpha=\kappa/e=1/R$. <b>Naturelle</b> : $a\ni\int\alpha uv$ et $L\ni\int\alpha u_Ev$.</li>
+<li>Limites de Robin : $\alpha\to0$ : Neumann homogène ; $\alpha\to\infty$ : Dirichlet ($u-u_E=-\frac\kappa\alpha\partial_nu\to0$).</li>
+<li>Formulation complète : $a=\int\kappa\nabla u\cdot\nabla v+\int_{\Gamma_R}\alpha uv$ ; $L=\int fv-\int_{\Gamma_N}gv+\int_{\Gamma_R}\alpha u_Ev$ ; $u\in V_g$, $v\in V_0$.</li>
+<li>Bien posé si $\Gamma_D\ne\varnothing$ ou $\alpha>0$ quelque part. Neumann partout : compatibilité $\int f=\int g$ et unicité à une constante près ($\mathbb K\mathbf 1=0$).</li>
+<li>Matrice P1 : Neumann/Robin ajoutent des termes de bord ($\frac{\alpha L}6(\ldots)$ dans $A$, $\alpha u_E\frac L2$ et $-g\frac L2$ dans $F$) ; Dirichlet par élimination, remplacement de ligne ou pénalisation ($\alpha_p=10^8$).</li>
+<li>Pénalisation : $u-u_D\approx-\frac{\kappa}{\alpha_p}\partial_nu$ ; $\alpha_p$ trop petit = Dirichlet faux, trop grand = matrice mal conditionnée.</li>
+</ol></div>
+</section>
+
+<!--CL-END-->
+
+<!-- ============================================ 3 -->
+<section class="chap">
+<h2><span class="num">3</span>Vers la programmation : la méthode P1</h2>
+
+<h3>Le problème complet à résoudre</h3>
+<div class="def"><div class="lbl">Problème $(\mathcal P)$ — thermique stationnaire 2D</div>
+Trouver $u$ telle que
+$$\begin{cases}(o)\ -\mathrm{div}(\kappa\nabla u)=f&\text{dans }\Omega\subset\mathbb R^2\\(i)\ -\kappa\,\partial_nu=0&\text{sur }\Gamma_N\ \ (\text{bord isolé, Neumann})\\(ii)\ -\kappa\,\partial_nu=\alpha(u-u_E)&\text{sur }\Gamma_F=\Gamma\setminus\Gamma_N\ \ (\text{Fourier–Robin})\end{cases}$$
+avec $\kappa(X)\ge\kappa_0>0$, $\alpha(X)\ge\alpha_0>0$ et $f,u_E$ donnés.</div>
+
+<h3>Étape 1 — Formulation variationnelle (à savoir établir !)</h3>
+<ol>
+<li>Multiplier $(o)$ par une <b>fonction test</b> $v$ et intégrer sur $\Omega$ : $-\int_\Omega\mathrm{div}(\kappa\nabla u)\,v=\int_\Omega fv$.</li>
+<li>Formule de <b>Green</b> (intégration par parties en plusieurs variables) :
+$$\int_\Omega\mathrm{div}(\kappa\nabla u)\,v\,dX=\int_{\partial\Omega}\kappa\,\nabla u\!\cdot\!\vec n\;v\,ds-\int_\Omega\kappa\nabla u\!\cdot\!\nabla v\,dX .$$</li>
+<li>On obtient : $\displaystyle\int_\Omega\kappa\nabla u\!\cdot\!\nabla v\,dX-\int_{\partial\Omega}\kappa\,\partial_nu\;v\,ds=\int_\Omega fv\,dX$.</li>
+<li><b>Terme de bord</b> : sur $\Gamma_N$ il vaut $0$ ; sur $\Gamma_F$, $-\kappa\partial_nu=\alpha(u-u_E)$, donc $-\int_{\Gamma_F}\kappa\partial_nu\,v=\int_{\Gamma_F}\alpha(u-u_E)\,v$. <b>Les conditions de bord de type Neumann/Robin passent toutes seules dans la formulation</b> (conditions « naturelles »).</li>
+</ol>
+<div class="xf" data-x="green"></div>
+<div class="thm"><div class="lbl">Formulation variationnelle $(\mathcal P_v)$</div>
+$$\text{Trouver }u\in V\ (=H^1(\Omega))\ \text{tel que}\ \ a(u,v)=L(v)\ \ \forall v\in V$$
+$$a(u,v)=\int_\Omega\kappa\,\nabla u\!\cdot\!\nabla v\,dX+\int_{\Gamma_F}\alpha\,u\,v\,dS,\qquad L(v)=\int_\Omega f\,v\,dX+\int_{\Gamma_F}\alpha\,u_E\,v\,dS .$$
+$u$ : fonction <b>admissible</b> (l'inconnue) ; $v$ : fonction <b>test</b>.</div>
+<div class="xf" data-x="variationnel"></div>
+<div class="key"><div class="lbl">Bien posé (Lax–Milgram)</div>
+$(\mathcal P_v)$ admet une <b>solution unique</b> si $f\in L^2(\Omega)$, $\kappa\in L^\infty(\Omega)$, $\alpha\in L^\infty(\Gamma_F)$ (avec $\kappa\ge\kappa_0>0$, $\alpha\ge\alpha_0>0$). Grâce au terme de Robin $\alpha>0$, $a$ est coercive : pas besoin de condition de Dirichlet pour avoir l'unicité.</div>
+
+<h4>Addendum : problème d'optimisation et pénalisation</h4>
+<p>Comme $a$ est <b>symétrique</b>, $(\mathcal P_v)$ équivaut à minimiser l'<b>énergie</b> $J(v)=\frac12a(v,v)-L(v)$. En développant,
+$$J(u)=\underbrace{\tfrac12\!\int_\Omega\!\kappa|\nabla u|^2-\!\int_\Omega\!fu}_{J_0\ (\text{Neumann pur})}\;+\;\underbrace{\tfrac\alpha2\,\|u-u_E\|^2_{0,\Gamma_F}}_{\text{pénalisation}}+C .$$
+Si $\alpha$ est énorme, minimiser $J$ force $u\simeq u_E$ sur $\Gamma_F$ : on retrouve Dirichlet. Encore la même idée.</p>
+
+<div class="xf" data-x="energie"></div>
+<h3>Étape 2 — Principe additif de l'assemblage</h3>
+<p>$a$ et $L$ sont des <b>sommes de termes</b> : on les construit morceau par morceau, en 3 étapes additives :</p>
+<ol><li>initialisation à zéro ($a\leftarrow0$, $L\leftarrow0$) ;</li>
+<li>termes <b>volumiques</b> (rigidité et source) : $a\mathrel{+}=\int_\Omega\kappa\nabla u\!\cdot\!\nabla v$, $L\mathrel{+}=\int_\Omega fv$ ;</li>
+<li>termes <b>de bord</b> (transfert thermique) : $a\mathrel{+}=\int_{\Gamma_F}\alpha uv$, $L\mathrel{+}=\int_{\Gamma_F}\alpha u_Ev$.</li></ol>
+
+<h3>Étape 3 — Discrétisation de Galerkin</h3>
+<p>On remplace $V$ (dimension infinie) par $V_h=\mathrm{vect}\{\varphi_1,\dots,\varphi_N\}\subset V$ (dimension finie). On cherche $u_h=\sum_{J=1}^Nu_J\varphi_J$ tel que $a(u_h,v_h)=L(v_h)$ pour tout $v_h\in V_h$. Il suffit de tester sur chaque $\varphi_I$ (linéarité) :</p>
+$$\sum_{J}a(\varphi_J,\varphi_I)\,u_J=L(\varphi_I),\ \ I=1..N\quad\Longleftrightarrow\quad\boxed{A\,U_h=F},\qquad A_{IJ}=a(\varphi_J,\varphi_I),\ \ F_I=L(\varphi_I).$$
+
+<div class="xf" data-x="galerkin"></div>
+<h3>Étape 4 — Les fonctions chapeaux EF-P1</h3>
+<div class="def"><div class="lbl">Fonction chapeau $\psi_I$</div>
+Pour chaque sommet $M_I$ du maillage, $\psi_I$ est la fonction <b>continue</b>, <b>affine sur chaque triangle</b> ($\psi_I|_{T_t}=a_tx+b_ty+c_t\in\mathbb P_1$), telle que
+$$\psi_I(M_J)=\delta_{IJ}\qquad(1\text{ en }M_I,\ 0\text{ en tout autre sommet}).$$
+$V_h=\mathrm{vect}\{\psi_1,\dots,\psi_N\}=\{v\in C^0(\overline\Omega):\ v|_{T_t}\in\mathbb P_1\ \forall T_t\}$ et
+$$u_h(X)=\sum_{J=1}^Nu_h(M_J)\,\psi_J(X)\qquad\Big(\text{les inconnues }u_J\text{ sont les valeurs aux nœuds !}\Big).$$</div>
+
+<div class="xf" data-x="chapeau"></div>
+<figure class="fig">
+<svg viewBox="0 0 700 220" width="700" role="img" aria-label="Fonctions chapeaux 1D et étoile 2D">
+ <g transform="translate(10,10)">
+  <line x1="0" y1="150" x2="330" y2="150" class="ln"/>
+  <g class="a1" style="stroke-width:2.4"><polyline points="30,150 90,50 150,150"/></g>
+  <g class="a2" style="stroke-width:2.4"><polyline points="90,150 150,50 210,150"/></g>
+  <g class="a3" style="stroke-width:2.4"><polyline points="150,150 210,50 270,150"/></g>
+  <g class="m"><text x="90" y="170" text-anchor="middle">M₁</text><text x="150" y="170" text-anchor="middle">M₂</text><text x="210" y="170" text-anchor="middle">M₃</text></g>
+  <text x="30" y="40" class="tx1 b">ψ₁</text><text x="150" y="40" class="tx2 b">ψ₂</text><text x="270" y="40" class="tx3 b">ψ₃</text>
+  <text x="165" y="200" text-anchor="middle" class="lt">1D : u_h = Σ u_J ψ_J est affine par morceaux</text>
+ </g>
+ <g transform="translate(400,10)">
+  <polygon points="150,100 60,60 100,15" class="f1"/><polygon points="150,100 100,15 200,10" class="f1"/><polygon points="150,100 200,10 250,70" class="f1"/><polygon points="150,100 250,70 230,150" class="f1"/><polygon points="150,100 230,150 130,170" class="f1"/><polygon points="150,100 130,170 55,130" class="f1"/><polygon points="150,100 55,130 60,60" class="f1"/>
+  <circle cx="150" cy="100" r="5" class="fs2"/><text x="162" y="97" class="tx2 b">M_I</text>
+  <text x="150" y="205" text-anchor="middle" class="lt">2D : Supp(ψ_I) = triangles voisins de M_I</text>
+ </g>
+</svg>
+<figcaption>En 1D, les chapeaux se chevauchent sur 2 intervalles. En 2D, $\psi_I$ n'est non nulle que sur l'« étoile » des triangles adjacents à $M_I$.</figcaption></figure>
+
+<div class="key"><div class="lbl">Conséquence : $A$ est creuse</div>
+$A_{IJ}=a(\psi_J,\psi_I)\ne0$ <b>seulement si</b> $M_I$ et $M_J$ appartiennent à un même triangle (leurs supports se recouvrent). Donc presque tous les coefficients sont nuls. De plus $A$ est <b>symétrique, définie positive</b>. On visualise ci-dessous le motif non nul pour le maillage du TD :
+<div id="spars" style="text-align:center;margin-top:8px"></div></div>
+
+<h3>Étape 5 — Calcul des termes : tout se fait triangle par triangle</h3>
+<p>$\int_\Omega\bullet\,\psi_I=\sum_{T_t\subset\mathrm{Supp}(\psi_I)}\int_{T_t}\bullet\,\psi_I$. Mais on n'a pas de structure donnant « les triangles voisins d'un sommet » ; on <b>boucle donc sur les triangles</b> et chaque triangle $T_t$ de sommets $I_1,I_2,I_3$ (<code>tri(t,:)</code>) <b>ajoute ses 3 contributions</b> aux bonnes lignes : c'est le <b>second principe additif</b> (partition du maillage + localité des supports).</p>
+
+<div class="grid2">
+<div class="def"><div class="lbl">Sur un triangle $T_t$ (3×3)</div>
+$k^t_{ij}=\kappa\!\int_{T_t}\!\nabla\psi^t_j\!\cdot\!\nabla\psi^t_i\,dX$ — <b>rigidité</b><br>
+$f^t_i=\int_{T_t}f\,\psi^t_i\,dX$ — <b>source</b>
+</div>
+<div class="def"><div class="lbl">Sur une arête de bord $A_a$ (2×2)</div>
+$p^a_{ij}=\alpha\!\int_{A_a}\!\psi^a_j\psi^a_i\,dl$ — <b>poids</b><br>
+$e^a_i=\alpha u_E\!\int_{A_a}\!\psi^a_i\,dl$ — <b>transfert extérieur</b>
+</div>
+</div>
+<p>On les range dans des <b>matrices élémentaires</b> (symétriques) $k^t\in\mathbb R^{3\times3}$, $f^t\in\mathbb R^3$, $p^a\in\mathbb R^{2\times2}$, $e^a\in\mathbb R^2$.</p>
+
+<h4>Les formules explicites P1 (indispensables pour l'assemblage)</h4>
+<div class="thm"><div class="lbl">Triangle de sommets $S_1(x_1,y_1),S_2,S_3$ ; $D=(x_2-x_1)(y_3-y_1)-(y_2-y_1)(x_3-x_1)$, aire $|T|=|D|/2$</div>
+<b>Gradients</b> (constants sur le triangle, car $\psi_i$ est affine) :
+$$\nabla\psi_1=\frac1D\begin{pmatrix}y_2-y_3\\x_3-x_2\end{pmatrix},\quad\nabla\psi_2=\frac1D\begin{pmatrix}y_3-y_1\\x_1-x_3\end{pmatrix},\quad\nabla\psi_3=\frac1D\begin{pmatrix}y_1-y_2\\x_2-x_1\end{pmatrix}.$$
+<b>Rigidité</b> (si $\kappa$ constant sur $T$) : $\ k^t_{ij}=\kappa\,|T|\;\nabla\psi_i\!\cdot\!\nabla\psi_j$.<br>
+<b>Source</b> : $f^t_i=\dfrac{|T|}3f$ (exact si $f$ constante ; sinon $f$ évaluée au barycentre, formule du point milieu/barycentre).<br>
+<b>Masse</b> (utile si un terme $\int c\,uv$ apparaît) : $\displaystyle\int_T\psi_i\psi_j=\frac{|T|}{12}(1+\delta_{ij})$.<br>
+<b>Arête de longueur $L$</b> : $\ p^a=\dfrac{\alpha L}6\begin{pmatrix}2&1\\1&2\end{pmatrix},\qquad e^a=\dfrac{\alpha u_EL}2\begin{pmatrix}1\\1\end{pmatrix}.$</div>
+<div class="xf" data-x="grad-psi"></div>
+<div class="xf" data-x="k-elem"></div>
+<div class="xf" data-x="bord"></div>
+<details class="sol"><summary>D'où viennent ces formules ?</summary><div>
+<p>$\psi_1$ est affine, vaut 1 en $S_1$ et 0 en $S_2,S_3$. La droite d'annulation $\psi_1=0$ passe par $S_2S_3$, donc $\nabla\psi_1\perp\overrightarrow{S_2S_3}=(x_3-x_2,y_3-y_2)$ : $\nabla\psi_1\parallel(y_2-y_3,\,x_3-x_2)$. La norme est fixée par $\psi_1(S_1)=1$, ce qui donne la division par $D$ (le double de l'aire signée). Les autres par permutation circulaire des indices.</p>
+<p>Pour l'arête : si $s\in[0,L]$ est l'abscisse curviligne, $\psi_1=1-s/L$, $\psi_2=s/L$. Alors $\int\psi_1^2=\int\psi_2^2=L/3$ et $\int\psi_1\psi_2=L/6$, d'où $\frac L6\bigl(\begin{smallmatrix}2&1\\1&2\end{smallmatrix}\bigr)$ ; et $\int\psi_i=L/2$.</p>
+</div></details>
+
+<div class="ex"><div class="lbl">Exemple : triangle de référence $S_1=(0,0),S_2=(1,0),S_3=(0,1)$, $\kappa=1$</div>
+$D=1$, $|T|=\frac12$, $\nabla\psi_1=(-1,-1)$, $\nabla\psi_2=(1,0)$, $\nabla\psi_3=(0,1)$. Donc
+$$k^t=\frac12\begin{pmatrix}2&-1&-1\\-1&1&0\\-1&0&1\end{pmatrix}.$$
+<b>Vérification (réflexe !)</b> : chaque ligne somme à $0$ (car $\sum_j\psi_j\equiv1$, donc $\sum_j\nabla\psi_j=0$ : une température constante ne crée pas de flux). Si ce n'est pas le cas, il y a une erreur de signe.<br>
+Arête de longueur $L=1$ avec $\alpha=2$ : $p^a=\begin{pmatrix}2/3&1/3\\1/3&2/3\end{pmatrix}$.</div>
+
+<h3>Étape 6 — L'algorithme d'assemblage</h3>
+<pre><code>A ← 0 (N×N) ;  F ← 0 (N)                      % N = nbn
+pour t = 1 .. nbe                               % termes volumiques
+    calculer k^t (3×3) et f^t (3)
+    (I1, I2, I3) ← tri(t, :)
+    pour i, j = 1..3 :  A(I_i, I_j) += k^t(i,j)
+    pour i = 1..3    :  F(I_i)      += f^t(i)
+fin
+pour a = 1 .. nba (arêtes de ΓF)                % termes de bord
+    calculer p^a (2×2) et e^a (2)
+    (I1, I2) ← arete(a, :)
+    pour i, j = 1..2 :  A(I_i, I_j) += p^a(i,j)
+    pour i = 1..2    :  F(I_i)      += e^a(i)
+fin
+résoudre  A U = F</code></pre>
+
+<div class="xf" data-x="assemblage"></div>
+<div class="key"><div class="lbl">Le mécanisme, visuellement</div>
+Les 9 coefficients de $k^t$ sont <b>dispersés</b> aux positions $(I_i,I_j)$ de la grosse matrice, puis <b>additionnés</b> à ce que les autres triangles y ont déjà mis. Un nœud partagé par 6 triangles reçoit 6 contributions sur sa diagonale.</div>
+<figure class="fig">
+<svg viewBox="0 0 620 232" width="620" role="img" aria-label="Dispersion de la matrice élémentaire">
+ <g transform="translate(20,20)"><text x="55" y="-4" text-anchor="middle" class="b">k^t (3×3)</text>
+  <rect x="0" y="5" width="110" height="110" class="f2"/><line x1="36.7" y1="5" x2="36.7" y2="115" class="thin"/><line x1="73.3" y1="5" x2="73.3" y2="115" class="thin"/><line x1="0" y1="41.7" x2="110" y2="41.7" class="thin"/><line x1="0" y1="78.3" x2="110" y2="78.3" class="thin"/>
+  <text x="18" y="29" text-anchor="middle" class="lt">k₁₁</text><text x="55" y="29" text-anchor="middle" class="lt">k₁₂</text><text x="92" y="29" text-anchor="middle" class="lt">k₁₃</text><text x="18" y="65" text-anchor="middle" class="lt">k₂₁</text><text x="55" y="65" text-anchor="middle" class="lt">k₂₂</text><text x="92" y="65" text-anchor="middle" class="lt">k₂₃</text><text x="18" y="102" text-anchor="middle" class="lt">k₃₁</text><text x="55" y="102" text-anchor="middle" class="lt">k₃₂</text><text x="92" y="102" text-anchor="middle" class="lt">k₃₃</text>
+  <text x="55" y="140" text-anchor="middle" class="lt">triangle t : sommets (I₁,I₂,I₃)</text></g>
+ <path d="M150,70 L215,70" class="ln" marker-end="url(#ar)"/><text x="183" y="60" text-anchor="middle" class="lt">+=</text>
+ <g transform="translate(240,10)"><rect x="0" y="0" width="190" height="190" class="thin" style="fill:var(--surface)"/>
+  <g id="scat"></g><text x="95" y="206" text-anchor="middle" class="lt">A (N×N) : 9 cases « allumées »</text></g>
+ <text x="480" y="90" class="b">Si I₁=3, I₂=7, I₃=9 :</text><text x="480" y="112" class="lt">k₁₁ → A(3,3)   k₁₂ → A(3,7)</text><text x="480" y="130" class="lt">k₂₃ → A(7,9)   k₃₃ → A(9,9) …</text>
+</svg></figure>
+
+<h3>Pour comprendre : un exemple 1D complet</h3>
+<p>$-u''=f$ sur $[0,1]$ avec $u(0)=u(1)=0$, maillage uniforme de pas $h=1/(N+1)$. Les chapeaux valent $1$ en $x_I$ et $0$ ailleurs ; $\psi_I'=\pm1/h$ sur les deux intervalles voisins. Alors $A_{II}=\int(\psi_I')^2=\frac2h$, $A_{I,I\pm1}=-\frac1h$, $F_I\approx hf(x_I)$ :</p>
+$$\frac1h\begin{pmatrix}2&-1&&\\-1&2&-1&\\&-1&2&\ddots\\&&\ddots&\ddots\end{pmatrix}U=h\begin{pmatrix}f(x_1)\\f(x_2)\\\vdots\end{pmatrix}\ \ (\text{on retrouve les différences finies, matrice tridiagonale}).$$
+</section>
+
+<!-- ============================================ 4 -->
+<!--AN:quad:START-->
+<section class="chap" id="quad">
+<h2><span class="num">3b</span>Élément de référence et quadrature : calculer les intégrales élémentaires</h2>
+<p class="lead">Dans l'assemblage, chaque triangle $T^t$ doit fournir des intégrales comme $\int_{T^t}\kappa\nabla\psi_i\cdot\nabla\psi_j$ ou $\int_{T^t}f\,\psi_i$. Plutôt que de les refaire sur chaque triangle, on les ramène à <b>un seul triangle</b>, le triangle de référence $\hat T$, par une transformation affine. Quand la fonction à intégrer n'est pas un polynôme (par exemple une source $f$ quelconque), on remplace l'intégrale par une <b>formule de quadrature</b>. C'est le sujet de l'exercice 2 des DST de mai 2024 et mai 2025.</p>
+
+<h3 id="sec-quad-ft">La transformation affine $F^t$</h3>
+<p>Le triangle de référence $\hat T$ a pour sommets $\hat M_1=(0,0)$, $\hat M_2=(1,0)$, $\hat M_3=(0,1)$ ; son aire est $\frac12$, son barycentre $\hat G=(\frac13,\frac13)$. Le triangle physique $T^t$ a pour sommets $M_i^t=(x_i,y_i)$. L'application qui envoie l'un sur l'autre est affine :
+$$F^t(\hat{\mathbf x})=B^t\hat{\mathbf x}+\mathbf b^t,\qquad B^t=\begin{pmatrix}x_2-x_1&x_3-x_1\\y_2-y_1&y_3-y_1\end{pmatrix},\qquad \mathbf b^t=\begin{pmatrix}x_1\\y_1\end{pmatrix}.$$
+On vérifie $F^t(\hat M_1)=M_1^t$ (car $\hat M_1=0$), $F^t(\hat M_2)=M_2^t$ et $F^t(\hat M_3)=M_3^t$ : les <b>colonnes de $B^t$</b> sont les vecteurs $\overrightarrow{M_1M_2}$ et $\overrightarrow{M_1M_3}$.</p>
+<div class="box key"><div class="lbl">Bijectivité et aire</div>
+$F^t$ est <b>bijective si et seulement si</b> $B^t$ est inversible, c'est-à-dire $\det B^t=(x_2-x_1)(y_3-y_1)-(x_3-x_1)(y_2-y_1)\neq0$. Géométriquement : les trois sommets ne sont <b>pas alignés</b> (le triangle n'est pas aplati). Et
+$$|\det B^t|=2\,\mathrm{mes}(T^t)\qquad(\text{le « jacobien »}),$$
+car $\mathrm{mes}(\hat T)=\frac12$ : la transformation multiplie toutes les aires par $|\det B^t|$.</div>
+<div class="box ex"><div class="lbl">Exemple</div>
+$T^t$ de sommets $(1,1)$, $(3,1)$, $(2,4)$. Alors $B^t=\begin{pmatrix}2&1\\0&3\end{pmatrix}$, $\mathbf b^t=(1,1)^T$, $\det B^t=6$, donc $\mathrm{mes}(T^t)=3$ (base $2$, hauteur $3$ : $\frac{2\times3}{2}=3$ ✓). Le milieu de $[\hat M_1,\hat M_2]$ est $(\frac12,0)$ et $F^t(\frac12,0)=B^t(\frac12,0)^T+(1,1)^T=(2,1)$ : c'est bien le milieu de $[M_1^t,M_2^t]$ ✓.</div>
+<p><b>Ce qu'une application affine préserve.</b> Elle conserve les <b>barycentres</b> : si $\hat P=\sum_i\lambda_i\hat M_i$ avec $\sum\lambda_i=1$, alors $F^t(\hat P)=\sum_i\lambda_iM_i^t$. En particulier $F^t$ envoie les milieux d'arêtes de $\hat T$ sur les milieux d'arêtes de $T^t$, et $\hat G$ sur le barycentre $G^t$ de $T^t$. Elle ne conserve ni les longueurs ni les angles.</p>
+
+<h3 id="sec-quad-forme">Les fonctions de forme, sur $T^t$ et sur $\hat T$</h3>
+<p>Sur $T^t$, les trois <b>fonctions de forme</b> sont $\psi_i^t=\psi_{I|T^t}$ avec $I=\mathrm{tri}(t,i)$, restrictions à $T^t$ des fonctions chapeaux. Elles vérifient :</p>
+<ul>
+<li>$\psi_i^t$ est <b>affine</b> sur $T^t$ : $\psi_i^t(x,y)=a_ix+b_iy+c_i$ ;</li>
+<li><b>interpolation nodale</b> : $\psi_i^t(M_j^t)=\delta_{ij}$ ;</li>
+<li><b>partition de l'unité</b> : $\psi_1^t+\psi_2^t+\psi_3^t=1$ ; et $0\le\psi_i^t\le1$ ;</li>
+<li>$\psi_i^t$ <b>s'annule sur l'arête opposée</b> au sommet $M_i^t$ (donc $\psi_i^t(G^t)=\frac13$).</li>
+</ul>
+<p>Sur $\hat T$, on pose $\hat\psi_i=\psi_i^t\circ F^t$. Comme $F^t(\hat M_j)=M_j^t$, on a encore $\hat\psi_i(\hat M_j)=\delta_{ij}$, et comme $\hat\psi_i$ est affine on trouve les <b>mêmes expressions pour tous les triangles</b> :
+$$\boxed{\hat\psi_1(\hat x,\hat y)=1-\hat x-\hat y,\qquad\hat\psi_2(\hat x,\hat y)=\hat x,\qquad\hat\psi_3(\hat x,\hat y)=\hat y.}$$
+C'est tout l'intérêt de l'élément de référence : on calcule <b>une fois</b> les valeurs des $\hat\psi_i$ aux points utiles.</p>
+<div class="tw"><table>
+<tr><th>Point de $\hat T$</th><th>$\hat\psi_1=1-\hat x-\hat y$</th><th>$\hat\psi_2=\hat x$</th><th>$\hat\psi_3=\hat y$</th></tr>
+<tr><td>milieu de $[\hat M_1,\hat M_2]$ : $(\frac12,0)$</td><td class="c">$\frac12$</td><td class="c">$\frac12$</td><td class="c">$0$</td></tr>
+<tr><td>milieu de $[\hat M_2,\hat M_3]$ : $(\frac12,\frac12)$</td><td class="c">$0$</td><td class="c">$\frac12$</td><td class="c">$\frac12$</td></tr>
+<tr><td>milieu de $[\hat M_3,\hat M_1]$ : $(0,\frac12)$</td><td class="c">$\frac12$</td><td class="c">$0$</td><td class="c">$\frac12$</td></tr>
+<tr><td>barycentre $(\frac13,\frac13)$</td><td class="c">$\frac13$</td><td class="c">$\frac13$</td><td class="c">$\frac13$</td></tr>
+</table></div>
+<p>Lecture : au milieu de l'arête $[\hat M_i,\hat M_j]$, les deux fonctions $\hat\psi_i$ et $\hat\psi_j$ valent $\frac12$ et la troisième vaut $0$.</p>
+
+<h3 id="sec-quad-var">Le changement de variable</h3>
+<p>Pour une fonction $\varphi$ définie sur $T^t$, on note $\hat\varphi=\varphi\circ F^t$. Le changement de variable $\mathbf x=F^t(\hat{\mathbf x})$ donne
+$$\int_{T^t}\varphi(\mathbf x)\,d\mathbf x=\int_{\hat T}\hat\varphi(\hat{\mathbf x})\,|\det B^t|\,d\hat{\mathbf x}=2\,\mathrm{mes}(T^t)\int_{\hat T}\hat\varphi(\hat{\mathbf x})\,d\hat{\mathbf x}.$$
+Il reste à calculer une intégrale sur le <b>triangle de référence</b>, toujours le même.</p>
+
+<h3 id="sec-quad-def">Formule de quadrature : définition et ordre</h3>
+<div class="box def"><div class="lbl">Quadrature</div>
+Une <b>formule de quadrature</b> sur $\hat T$ approche l'intégrale par une somme pondérée de valeurs :
+$$\int_{\hat T}\hat\varphi(\hat{\mathbf x})\,d\hat{\mathbf x}\simeq\sum_{k=1}^{n_q}\omega_k\,\hat\varphi(\hat{\mathbf x}_k)\qquad(\omega_k:\text{poids},\ \hat{\mathbf x}_k:\text{points}).$$
+Elle est <b>d'ordre $p$</b> si elle est <b>exacte</b> pour tous les polynômes de degré $\le p$ (c'est-à-dire sur $\mathbb P_p$) et <b>pas</b> pour tous ceux de degré $p+1$. Pour vérifier l'ordre, il suffit de tester les <b>monômes</b> : $1$ ; $\hat x,\hat y$ ; $\hat x^2,\hat x\hat y,\hat y^2$ ; etc.</div>
+<p>Les valeurs exactes se calculent avec $\displaystyle\int_{\hat T}\hat x^a\hat y^b\,d\hat{\mathbf x}=\frac{a!\,b!}{(a+b+2)!}$ :</p>
+<div class="tw"><table>
+<tr><th>monôme</th><th class="c">$1$</th><th class="c">$\hat x$ ou $\hat y$</th><th class="c">$\hat x^2$ ou $\hat y^2$</th><th class="c">$\hat x\hat y$</th><th class="c">$\hat x^3$</th></tr>
+<tr><td>intégrale exacte sur $\hat T$</td><td class="c">$\frac12$</td><td class="c">$\frac16$</td><td class="c">$\frac1{12}$</td><td class="c">$\frac1{24}$</td><td class="c">$\frac1{20}$</td></tr>
+</table></div>
+<div class="tw"><table>
+<tr><th>Formule (sur $\hat T$)</th><th>Points et poids</th><th class="c">Ordre</th><th>Pourquoi</th></tr>
+<tr><td><b>barycentre</b></td><td>$\frac12\,\hat\varphi(\hat G)$</td><td class="c">1</td><td>exacte sur $1$ ($\frac12$) et sur $\hat x$ ($\frac12\cdot\frac13=\frac16$) ; fausse sur $\hat x^2$ ($\frac1{18}\ne\frac1{12}$)</td></tr>
+<tr><td><b>sommets</b></td><td>$\frac16\bigl[\hat\varphi(\hat M_1)+\hat\varphi(\hat M_2)+\hat\varphi(\hat M_3)\bigr]$</td><td class="c">1</td><td>exacte sur $1$ et $\hat x$ ($\frac16\cdot1$) ; fausse sur $\hat x^2$ ($\frac16\ne\frac1{12}$)</td></tr>
+<tr><td><b>milieux d'arêtes</b></td><td>$\frac16\bigl[\hat\varphi(\frac12,0)+\hat\varphi(\frac12,\frac12)+\hat\varphi(0,\frac12)\bigr]$</td><td class="c"><b>2</b></td><td>exacte jusqu'au degré 2 (voir ci-dessous) ; fausse sur $\hat x^3$ ($\frac1{24}\ne\frac1{20}$)</td></tr>
+</table></div>
+<div class="box ex"><div class="lbl">Ordre de la formule des milieux d'arêtes : le calcul complet</div>
+Avec $\hat\varphi=1$ : $\frac16(1+1+1)=\frac12$ ✓. Avec $\hat x$ : $\frac16(\frac12+\frac12+0)=\frac16$ ✓. Avec $\hat y$ : par symétrie $\frac16$ ✓. Avec $\hat x^2$ : $\frac16(\frac14+\frac14+0)=\frac1{12}$ ✓. Avec $\hat x\hat y$ : $\frac16(0+\frac14+0)=\frac1{24}$ ✓. Avec $\hat y^2$ : $\frac1{12}$ ✓. Donc exacte sur $\mathbb P_2$ (les six monômes de degré $\le2$). Avec $\hat x^3$ : $\frac16(\frac18+\frac18+0)=\frac1{24}\ne\frac1{20}$ : pas exacte sur $\mathbb P_3$. L'<b>ordre est 2</b>.</div>
+<div class="xf" data-x="quad-ordre"></div>
+<p><b>Sur le triangle physique.</b> On combine le changement de variable et la quadrature. Pour les milieux d'arêtes, le poids $\frac16$ devient $2\,\mathrm{mes}(T^t)\times\frac16=\frac{\mathrm{mes}(T^t)}3$, et les points deviennent les milieux des arêtes de $T^t$ :
+$$\int_{T^t}\varphi(\mathbf x)\,d\mathbf x\simeq\frac{\mathrm{mes}(T^t)}3\Bigl[\varphi\bigl(\tfrac{M_1^t+M_2^t}2\bigr)+\varphi\bigl(\tfrac{M_2^t+M_3^t}2\bigr)+\varphi\bigl(\tfrac{M_3^t+M_1^t}2\bigr)\Bigr].$$</p>
+
+<h3 id="sec-quad-source">Le vecteur source élémentaire avec une quadrature</h3>
+<p>On veut $f_i^t=\int_{T^t}f\,\psi_i^t\,d\mathbf x$ pour $i=1,2,3$. On applique la quadrature à $\varphi=f\,\psi_i^t$, donc on a besoin de $f$ <b>et</b> de $\psi_i^t$ aux points de quadrature. La valeur de $\psi_i^t$ en un point $F^t(\hat P)$ est $\hat\psi_i(\hat P)$ : on lit le tableau ci-dessus.</p>
+<div class="box key"><div class="lbl">Recette en trois temps</div>
+<ol style="margin:.2em 0 0">
+<li>Choisir les points (milieux, sommets, barycentre) et leurs poids sur $\hat T$.</li>
+<li>Ramener sur $T^t$ : multiplier les poids par $2\,\mathrm{mes}(T^t)$, remplacer les points par leurs images.</li>
+<li>Pour chaque $i$, sommer $\text{poids}\times f(\text{point})\times\psi_i^t(\text{point})$, où $\psi_i^t(\text{point})$ vient du tableau.</li></ol></div>
+<div class="tw"><table>
+<tr><th>Formule</th><th>$f_i^t\simeq$</th></tr>
+<tr><td>barycentre</td><td>$\dfrac{\mathrm{mes}(T^t)}3\,f(G^t)$ (la même valeur pour $i=1,2,3$)</td></tr>
+<tr><td>sommets</td><td>$\dfrac{\mathrm{mes}(T^t)}3\,f(M_i^t)$</td></tr>
+<tr><td>milieux d'arêtes</td><td>$\dfrac{\mathrm{mes}(T^t)}6\Bigl[f(\text{milieu de }[M_i,M_j])+f(\text{milieu de }[M_i,M_k])\Bigr]$ : on fait la <b>moyenne des deux milieux adjacents</b> au sommet $i$, multipliée par $\frac{\mathrm{mes}}3$</td></tr>
+</table></div>
+<div class="warn"><div class="lbl">Test de cohérence à toujours faire</div>
+Si $f\equiv c$ est constante, la somme $f_1^t+f_2^t+f_3^t$ doit valoir $c\,\mathrm{mes}(T^t)$ (c'est $\int_{T^t}c\sum_i\psi_i^t=c\,\mathrm{mes}(T^t)$ car $\sum_i\psi_i^t=1$). Avec les milieux d'arêtes : $\frac{\mathrm{mes}}6\cdot c\cdot(2+2+2)=c\,\mathrm{mes}$ ✓. Un résultat qui ne passe pas ce test contient une erreur.</div>
+</section>
+
+<!--AN:quad:END-->
+
+<section class="chap" data-part="td">
+<h2><span class="num">4</span>Exercices type TD / DS (avec corrections)</h2>
+
+<div class="ds"><div class="lbl">Exercice 1 — Qualité d'un triangle</div>
+Triangle $S_1=(0,0)$, $S_2=(4,0)$, $S_3=(0,3)$. Calculer l'aire, le pas, le rayon du cercle inscrit et la qualité.
+<details class="sol"><summary>Correction</summary><div>
+Arêtes : $L_1=4$, $L_2=|S_2S_3|=5$, $L_3=3$. Aire $=\frac12|4\cdot3-0|=6$. Demi-périmètre $d_T=6$. $r_T=6/6=1$. Pas $h_T=5$. $Q_T=\frac{\sqrt3}{6}\cdot5=1{,}443$. (Cohérent : triangle rectangle « 3-4-5 », moins bon qu'un équilatéral.) Rayon circonscrit $R_T=\frac{4\cdot5\cdot3}{4\cdot6}=2{,}5=\frac{L_2}2$ ✔ (milieu de l'hypoténuse).</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 2 — Maillage et structure de données</div>
+Pour un maillage donné par un dessin : écrire <code>tri</code>, la dimension de <code>coord</code>, l'en-tête du <code>.msh</code>, calculer $Q$. <i>(C'est l'exercice 2 du TD : voir le chapitre 1, corrigé complet.)</i> Méthode : numéroter nœuds et triangles, lire les sommets de chaque triangle, repérer les arêtes qui n'appartiennent qu'à <b>un seul</b> triangle (frontière), contrôler avec $3\,nbe=2\,n_{int}+nba$.</div>
+
+<div class="ds"><div class="lbl">Exercice 3 — Formules de Green</div>
+On admet $\displaystyle\int_\Omega\partial_iu\,v\,dx=\int_{\partial\Omega}u\,v\,n_i\,ds-\int_\Omega u\,\partial_iv\,dx$. Montrer (1) $\int_\Omega\Delta u\,v=\int_{\partial\Omega}\nabla u\!\cdot\!\vec n\,v\,ds-\int_\Omega\nabla u\!\cdot\!\nabla v$ ; (2) $\int_\Omega\nabla\!\cdot(\kappa\nabla u)\,v=\int_{\partial\Omega}\kappa\nabla u\!\cdot\!\vec n\,v\,ds-\int_\Omega\kappa\nabla u\!\cdot\!\nabla v$.
+<details class="sol"><summary>Correction</summary><div>
+(1) Appliquer la formule admise à la fonction $\partial_iu$ à la place de $u$ : $\int_\Omega\partial_i(\partial_iu)\,v=\int_{\partial\Omega}\partial_iu\,v\,n_i-\int_\Omega\partial_iu\,\partial_iv$. Sommer sur $i=1..d$ : $\sum\partial_i\partial_iu=\Delta u$, $\sum\partial_iu\,n_i=\nabla u\cdot\vec n$, $\sum\partial_iu\,\partial_iv=\nabla u\cdot\nabla v$. ✔<br>
+(2) Même chose avec $\kappa\,\partial_iu$ à la place de $\partial_iu$ : $\sum_i\partial_i(\kappa\partial_iu)=\nabla\cdot(\kappa\nabla u)$, etc. ✔</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 4 — Mur et condition de Robin</div>
+Un mur d'épaisseur $e=0{,}25$ m et de conductivité $\kappa=0{,}5$ W/m/K sépare un intérieur à $20$ °C d'un extérieur à $-5$ °C. (a) Profil $u(x)$ ? (b) $R$, $\alpha$, flux ? (c) Que devient la condition au bord si $e\to0$ ? si $\kappa\to0$ ?
+<details class="sol"><summary>Correction</summary><div>
+(a) $u''=0$, $u(0)=20$, $u(e)=-5$ : $u(x)=\frac{-5-20}{0{,}25}x+20=-100\,x+20$ (°C, $x$ en m). (b) $R=e/\kappa=0{,}5$ m²K/W ; $\alpha=2$ W/m²/K ; $q=\alpha(u_I-u_E)=2\times25=50$ W/m² (vérif. : $-\kappa u'=0{,}5\times100=50$ ✔). (c) $e\to0$ : $\alpha\to\infty$, Dirichlet $u=u_E$ ; $\kappa\to0$ : $\alpha\to0$, Neumann homogène (isolant parfait).</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 5 — Formulation variationnelle</div>
+Établir la formulation variationnelle de $-\mathrm{div}(\kappa\nabla u)=f$ dans $\Omega$, $-\kappa\partial_nu=\alpha(u-u_E)$ sur tout $\partial\Omega$. Préciser $a$, $L$. Que vaut $A_{IJ}$ si $\Gamma_F=\partial\Omega$ ? Pourquoi $A$ est-elle inversible ?
+<details class="sol"><summary>Correction</summary><div>
+Voir étape 1 du chapitre 3 avec $\Gamma_N=\emptyset$ : $a(u,v)=\int_\Omega\kappa\nabla u\cdot\nabla v+\int_{\partial\Omega}\alpha uv$, $L(v)=\int_\Omega fv+\int_{\partial\Omega}\alpha u_Ev$. $A_{IJ}=K_{IJ}+P_{IJ}$ (rigidité + poids de bord). $A$ est symétrique et $U^TAU=a(u_h,u_h)=\int\kappa|\nabla u_h|^2+\int_{\partial\Omega}\alpha u_h^2>0$ pour $U\ne0$ : si $u_h$ était nulle de gradient et de trace, elle serait nulle. Donc définie positive, donc inversible.</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 6 — Assemblage « à la main »</div>
+Deux triangles $T_1=(1,2,3)$ et $T_2=(2,4,3)$ avec $k^{T_1}=\begin{pmatrix}2&-1&-1\\-1&1&0\\-1&0&1\end{pmatrix}$ et $k^{T_2}=\begin{pmatrix}1&0&-1\\0&1&-1\\-1&-1&2\end{pmatrix}$. Donner la matrice de rigidité globale $K$ ($4\times4$).
+<details class="sol"><summary>Correction</summary><div>
+$T_1$ : indices $(1,2,3)$, donc $K_{11}\mathrel{+}=2,\ K_{12}\mathrel{+}=-1,\ K_{13}\mathrel{+}=-1,\ K_{22}\mathrel{+}=1,\ K_{23}\mathrel{+}=0,\ K_{33}\mathrel{+}=1$ (+ symétriques).<br>
+$T_2$ : indices $(2,4,3)$, donc local 1→2, 2→4, 3→3 : $K_{22}\mathrel{+}=1,\ K_{24}\mathrel{+}=0,\ K_{23}\mathrel{+}=-1,\ K_{44}\mathrel{+}=1,\ K_{43}\mathrel{+}=-1,\ K_{33}\mathrel{+}=2$.
+$$K=\begin{pmatrix}2&-1&-1&0\\-1&2&-1&0\\-1&-1&3&-1\\0&0&-1&1\end{pmatrix}$$
+Contrôle : chaque ligne somme à $0$ ✔. $K_{22}=1+1=2$, $K_{33}=1+2=3$ : ce sont les nœuds partagés par deux triangles.</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 7 — Questions de cours</div>
+(a) Pourquoi la matrice $A$ est-elle creuse ? (b) Pourquoi $u_h(M_J)=u_J$ ? (c) Que se passe-t-il si un nœud est « pendant » ? (d) Comment impose-t-on $u=u_0$ sur une partie du bord sans toucher à la structure du code ?
+<details class="sol"><summary>Correction</summary><div>
+(a) $\mathrm{Supp}(\psi_I)$ = triangles adjacents à $M_I$ ; $A_{IJ}=0$ si $M_I$, $M_J$ n'ont pas de triangle commun. (b) $\psi_J(M_I)=\delta_{IJ}$ donc $u_h(M_I)=\sum_Ju_J\delta_{IJ}=u_I$. (c) Le maillage n'est plus conforme : $\psi_I$ n'est plus continue, donc $V_h\not\subset H^1$ ; non autorisé. (d) Pénalisation : prendre $\alpha$ très grand ($10^8$) et $u_E=u_0$ sur cette partie (Robin → Dirichlet).</div></details></div>
+</section>
+
+<!-- ============================================ 5 -->
+<!--AN:dst06:START-->
+<section class="chap" id="annales" data-part="annales">
+<h2><span class="num">4b</span>Annales : les DST de mai 2024 et mai 2025 (avec corrections)</h2>
+<p class="lead">Deux sujets complets d'« Introduction aux éléments finis » (durée 3 h), refaits et corrigés étape par étape. Dans les deux, on retrouve <b>la même structure</b> : un exercice de cours (formulation variationnelle, parfois Galerkin et propriétés de $A$) et un exercice de calculs élémentaires (transformation affine, fonctions de forme, <b>quadrature</b>). Les notions viennent des chapitres 2b, 3 et 3b. <b>Cherche d'abord seul, puis ouvre la correction.</b></p>
+<div class="box key"><div class="lbl">Ce que le jury attend toujours</div>
+<ul style="margin:.2em 0 0">
+<li><b>La méthode en quatre temps</b> pour la formulation variationnelle : multiplier par $v$, intégrer, Green, injecter les conditions aux limites.</li>
+<li>Des <b>définitions nommées</b> : que signifie « ordre d'une quadrature », « fonction de forme », « fonction test ».</li>
+<li>Une <b>vérification</b> à la fin d'un calcul (somme des composantes $=c\,\mathrm{mes}(T^t)$, partition de l'unité…).</li>
+<li>La réponse <b>dans l'ordre des questions</b>, avec les justifications (le barème les compte).</li></ul></div>
+
+<h3 id="sec-an06-2024">DST de mai 2024</h3>
+<div class="box ds"><div class="lbl">Exercice 1 — Formulation variationnelle en 2D (3 points)</div>
+Soit $\Omega\subset\mathbb R^2$ un ouvert borné de bord $\Gamma$, $\vec n$ la normale unitaire sortante. On cherche $u(x,y)$ telle que
+$$(\mathcal P)\ \begin{cases}(o)\ -\mathrm{div}(\kappa\nabla u)=f&\text{dans }\Omega\\(i)\ -\kappa\,\partial_nu=0&\text{sur }\Gamma_N\\(ii)\ -\kappa\,\partial_nu=\alpha(u-u_E)&\text{sur }\Gamma_F=\Gamma\setminus\Gamma_N\end{cases}$$
+1. Nommer les différentes fonctions et paramètres de $(\mathcal P)$. 2. En détaillant les étapes, écrire la formulation variationnelle $(F)$.
+<details class="sol"><summary>Correction</summary><div>
+<p><b>1. Les objets.</b></p>
+<div class="tw"><table>
+<tr><th>Symbole</th><th>Nom</th><th>Rôle</th><th>Unité</th></tr>
+<tr><td>$u(x,y)$</td><td>température</td><td>l'inconnue</td><td>K</td></tr>
+<tr><td>$\kappa(x,y)$</td><td>conductivité thermique</td><td>aptitude du matériau à conduire la chaleur</td><td>W·m⁻¹·K⁻¹</td></tr>
+<tr><td>$f(x,y)$</td><td>source de chaleur</td><td>puissance produite (ou absorbée) par unité de volume</td><td>W·m⁻³</td></tr>
+<tr><td>$\alpha$</td><td>facteur de transfert (d'échange)</td><td>facilité d'échange avec l'extérieur</td><td>W·m⁻²·K⁻¹</td></tr>
+<tr><td>$u_E$</td><td>température extérieure</td><td>donnée</td><td>K</td></tr>
+<tr><td>$\vec n$</td><td>normale unitaire sortante</td><td>fixe le sens « vers l'extérieur » des flux</td><td>sans unité</td></tr>
+</table></div>
+<p>(o) est le bilan d'énergie à l'équilibre ; (i) est une condition de <b>Neumann homogène</b> (bord isolé, flux nul) ; (ii) est une condition de <b>Fourier–Robin</b> (échange avec l'extérieur, flux sortant proportionnel à l'écart $u-u_E$).</p>
+<p><b>2. Formulation variationnelle.</b> (1) Multiplier (o) par une fonction test $v$ et intégrer : $-\int_\Omega\mathrm{div}(\kappa\nabla u)\,v=\int_\Omega fv$. (2) Green : $-\int_\Omega\mathrm{div}(\kappa\nabla u)\,v=\int_\Omega\kappa\nabla u\cdot\nabla v-\int_\Gamma\kappa\,\partial_nu\,v$. (3) Découper $\Gamma=\Gamma_N\cup\Gamma_F$ : sur $\Gamma_N$, $-\kappa\partial_nu=0$ par (i), le terme disparaît ; sur $\Gamma_F$, par (ii), $-\int_{\Gamma_F}\kappa\partial_nu\,v=\int_{\Gamma_F}\alpha(u-u_E)v$. (4) Ranger : l'inconnue à gauche, les données à droite :
+$$(F)\quad u\in V=H^1(\Omega),\ \ a(u,v)=L(v)\ \ \forall v\in V,$$
+$$a(u,v)=\int_\Omega\kappa\nabla u\cdot\nabla v\,dX+\int_{\Gamma_F}\alpha\,uv\,dS,\qquad L(v)=\int_\Omega fv\,dX+\int_{\Gamma_F}\alpha\,u_Ev\,dS.$$
+Ici il n'y a pas de Dirichlet : aucun espace à restreindre, et les deux conditions sont « naturelles » (voir le chapitre 2b).</p></div></details></div>
+
+<div class="box ds"><div class="lbl">Exercice 2 — MEF-P1 en 2D : quadratures et calculs élémentaires (7 points)</div>
+$\hat T$ est le triangle de référence de sommets $\hat M_1=(0,0)^T$, $\hat M_2=(1,0)^T$, $\hat M_3=(0,1)^T$ ; $T^t$ est le triangle de sommets $M_i^t=(x_i,y_i)^T$. Soit $F^t:\hat{\mathbf x}\mapsto B^t\hat{\mathbf x}+\mathbf b^t$ avec $F^t(\hat M_i)=M_i^t$, $B^t=\begin{pmatrix}x_2-x_1&x_3-x_1\\y_2-y_1&y_3-y_1\end{pmatrix}$, $\mathbf b^t=\begin{pmatrix}x_1\\y_1\end{pmatrix}$.
+<ol>
+<li>Sous quelle condition $F^t$ est-elle bijective ?</li>
+<li>Calculer $F^t\bigl(\frac{\hat M_1+\hat M_2}2\bigr)$, $F^t\bigl(\frac{\hat M_2+\hat M_3}2\bigr)$ et $F^t\bigl(\frac{\hat M_3+\hat M_1}2\bigr)$.</li>
+<li>Sur $T^t$, on pose $\psi_i^t=\hat\psi_{I|T^t}$ avec $I=\mathrm{tri}(t,i)$. Donner les propriétés des $\psi_i^t$.</li>
+<li>Sur $\hat T$, $\hat\psi_i=\psi_i^t\circ F^t$ : déterminer leurs propriétés et leur expression.</li>
+<li>Évaluer les trois $\hat\psi_i$ aux milieux des trois arêtes de $\hat T$ (tableau $3\times3$).</li>
+<li>Étudier l'ordre de la formule des « milieux d'arêtes » : $\displaystyle\int_{\hat T}\hat\varphi\simeq\frac16\Bigl[\hat\varphi(\tfrac12,0)+\hat\varphi(\tfrac12,\tfrac12)+\hat\varphi(0,\tfrac12)\Bigr]$.</li>
+<li>Établir la formule correspondante sur $T^t$.</li>
+<li>Pour $f_i^t=\int_{T^t}f\psi_i^t\,d\mathbf x$, montrer que cette formule donne
+$$\mathbf f^t\simeq\frac{\mathrm{mes}(T^t)}6\begin{pmatrix}f\bigl(\frac{M_1^t+M_2^t}2\bigr)+f\bigl(\frac{M_1^t+M_3^t}2\bigr)\\f\bigl(\frac{M_1^t+M_2^t}2\bigr)+f\bigl(\frac{M_2^t+M_3^t}2\bigr)\\f\bigl(\frac{M_2^t+M_3^t}2\bigr)+f\bigl(\frac{M_1^t+M_3^t}2\bigr)\end{pmatrix}.$$</li>
+</ol>
+<details class="sol"><summary>Correction</summary><div>
+<p><b>1. Bijectivité.</b> $F^t$ est affine : elle est bijective si et seulement si $B^t$ est inversible, soit $\det B^t=(x_2-x_1)(y_3-y_1)-(x_3-x_1)(y_2-y_1)\neq0$. Or $|\det B^t|=2\,\mathrm{mes}(T^t)$ : la condition dit que le triangle n'est <b>pas dégénéré</b> (sommets non alignés).</p>
+<p><b>2. Images des milieux.</b> Milieu de $[\hat M_1,\hat M_2]$ : $(\frac12,0)$. $F^t(\frac12,0)=B^t(\frac12,0)^T+\mathbf b^t=\bigl(\frac{x_2-x_1}2+x_1,\ \frac{y_2-y_1}2+y_1\bigr)=\frac{M_1^t+M_2^t}2$. De même, $F^t$ envoie $\frac{\hat M_2+\hat M_3}2=(\frac12,\frac12)$ sur $\frac{M_2^t+M_3^t}2$ et $\frac{\hat M_3+\hat M_1}2=(0,\frac12)$ sur $\frac{M_3^t+M_1^t}2$. Une application affine <b>préserve les milieux</b> (et plus généralement les barycentres).</p>
+<p><b>3. Propriétés des $\psi_i^t$ sur $T^t$.</b> Affines sur $T^t$ ; $\psi_i^t(M_j^t)=\delta_{ij}$ ; $\sum_i\psi_i^t=1$ (partition de l'unité) ; $0\le\psi_i^t\le1$ ; $\psi_i^t$ s'annule sur l'arête opposée à $M_i^t$.</p>
+<p><b>4. Sur $\hat T$.</b> $\hat\psi_i(\hat M_j)=\psi_i^t(F^t(\hat M_j))=\psi_i^t(M_j^t)=\delta_{ij}$ ; ils sont affines (composée d'affines) ; donc $\hat\psi_1=1-\hat x-\hat y$, $\hat\psi_2=\hat x$, $\hat\psi_3=\hat y$ (on vérifie : $\hat\psi_1(0,0)=1$, $\hat\psi_1(1,0)=\hat\psi_1(0,1)=0$, etc.).</p>
+<p><b>5. Tableau aux milieux.</b></p>
+<div class="tw"><table>
+<tr><th>Point</th><th class="c">$\hat\psi_1$</th><th class="c">$\hat\psi_2$</th><th class="c">$\hat\psi_3$</th></tr>
+<tr><td>$(\frac12,0)$</td><td class="c">$\frac12$</td><td class="c">$\frac12$</td><td class="c">$0$</td></tr>
+<tr><td>$(\frac12,\frac12)$</td><td class="c">$0$</td><td class="c">$\frac12$</td><td class="c">$\frac12$</td></tr>
+<tr><td>$(0,\frac12)$</td><td class="c">$\frac12$</td><td class="c">$0$</td><td class="c">$\frac12$</td></tr>
+</table></div>
+<p><b>6. Ordre.</b> L'ordre est $p$ si la formule est exacte sur $\mathbb P_p$ mais pas sur $\mathbb P_{p+1}$. Test sur les monômes (voir le chapitre 3b) : $1\to\frac12$ ✓ ; $\hat x,\hat y\to\frac16$ ✓ ; $\hat x^2,\hat y^2\to\frac1{12}$ ✓ ; $\hat x\hat y\to\frac1{24}$ ✓ ; mais $\hat x^3\to\frac16(\frac18+\frac18)=\frac1{24}\ne\frac1{20}$. <b>L'ordre est 2.</b></p>
+<p><b>7. Sur $T^t$.</b> $\int_{T^t}\varphi=2\,\mathrm{mes}(T^t)\int_{\hat T}\hat\varphi$ avec $\hat\varphi=\varphi\circ F^t$, puis quadrature et question 2 : $\displaystyle\int_{T^t}\varphi\simeq\frac{\mathrm{mes}(T^t)}3\Bigl[\varphi(P_{12})+\varphi(P_{23})+\varphi(P_{31})\Bigr]$ avec $P_{ij}=\frac{M_i^t+M_j^t}2$ (le poids $\frac16$ devient $2\,\mathrm{mes}\times\frac16=\frac{\mathrm{mes}}3$).</p>
+<p><b>8. Vecteur source.</b> On pose $\varphi=f\psi_i^t$ : $f_i^t\simeq\frac{\mathrm{mes}(T^t)}3\bigl[f(P_{12})\psi_i^t(P_{12})+f(P_{23})\psi_i^t(P_{23})+f(P_{31})\psi_i^t(P_{31})\bigr]$. Les valeurs de $\psi_i^t$ aux milieux sont celles du tableau de la question 5 : $\psi_1^t(P_{12})=\frac12$, $\psi_1^t(P_{23})=0$, $\psi_1^t(P_{31})=\frac12$ ; $\psi_2^t(P_{12})=\frac12$, $\psi_2^t(P_{23})=\frac12$, $\psi_2^t(P_{31})=0$ ; $\psi_3^t(P_{12})=0$, $\psi_3^t(P_{23})=\frac12$, $\psi_3^t(P_{31})=\frac12$. Donc
+$$f_1^t\simeq\frac{\mathrm{mes}(T^t)}6\bigl[f(P_{12})+f(P_{31})\bigr],\quad f_2^t\simeq\frac{\mathrm{mes}(T^t)}6\bigl[f(P_{12})+f(P_{23})\bigr],\quad f_3^t\simeq\frac{\mathrm{mes}(T^t)}6\bigl[f(P_{23})+f(P_{31})\bigr].$$
+<i>Lecture :</i> la contribution du sommet $i$ est la moyenne de $f$ aux deux milieux adjacents, fois $\frac{\mathrm{mes}}3$. <i>Vérification :</i> si $f\equiv c$, la somme des trois composantes vaut $\frac{\mathrm{mes}}6\cdot6c=c\,\mathrm{mes}(T^t)$ ✓.</p></div></details></div>
+
+<h3 id="sec-an06-2025">DST de mai 2025</h3>
+<div class="box ds"><div class="lbl">Exercice 1 — Question de cours : formulation variationnelle en 2D (5 points)</div>
+Même problème $(\mathcal P)$ que ci-dessus. 1. Nommer les fonctions et paramètres. 2. En détaillant les étapes, écrire la formulation variationnelle $(F)$ : trouver $u\in V$ tel que $a(u,v)=L(v)$ pour tout $v\in V$. 3. Écrire, en l'expliquant, la méthode de Galerkin $(G)$ associée à $(F)$. 4. Montrer que $(G)$ équivaut à un système linéaire $AU=F$ qu'on explicitera. 5. Quelles propriétés a la matrice $A$ ? 6. Exprimer la fonctionnelle d'énergie $J(u)=\frac12a(u,u)-L(u)$ dans le cas où $\mathrm{mes}(\Gamma_F)=0$. 7. Que savez-vous dire de cette situation particulière ?
+<details class="sol"><summary>Correction</summary><div>
+<p><b>1 et 2.</b> Identiques à l'exercice 1 de 2024 : voir plus haut ($a$, $L$ et la méthode en quatre temps).</p>
+<p><b>3. Galerkin.</b> Comme $V=H^1(\Omega)$ est de dimension <b>infinie</b>, on le remplace par un sous-espace $V_h$ de dimension <b>finie</b> $N$, engendré par une base $\varphi_1,\dots,\varphi_N$ (en P1 : les fonctions chapeaux, une par sommet). Le problème de Galerkin est
+$$(G)\quad\text{trouver }u_h\in V_h\ \text{tel que}\ a(u_h,v_h)=L(v_h)\ \ \forall v_h\in V_h .$$
+On cherche donc la solution <b>parmi les combinaisons des fonctions de base</b> : $u_h=\sum_{J=1}^Nu_J\varphi_J$, où les $u_J$ sont les valeurs nodales (en P1, $u_J=u_h(M_J)$).</p>
+<p><b>4. Le système.</b> $(G)$ étant linéaire en $v_h$, il suffit de le tester sur les fonctions de base : $a(u_h,\varphi_I)=L(\varphi_I)$ pour $I=1..N$. On remplace $u_h$ et on utilise la linéarité de $a$ en son premier argument : $\sum_Ja(\varphi_J,\varphi_I)\,u_J=L(\varphi_I)$, soit
+$$AU=F,\quad A_{IJ}=a(\varphi_J,\varphi_I)=\underbrace{\int_\Omega\kappa\nabla\varphi_J\cdot\nabla\varphi_I}_{K_{IJ}\ \text{(rigidité)}}+\underbrace{\int_{\Gamma_F}\alpha\varphi_J\varphi_I}_{P_{IJ}\ \text{(poids)}},\quad F_I=L(\varphi_I)=\int_\Omega f\varphi_I+\int_{\Gamma_F}\alpha u_E\varphi_I,$$
+$U=(u_J)_J$ est le vecteur des inconnues nodales.</p>
+<p><b>5. Propriétés de $A$.</b> (a) <b>Symétrique</b> : $A_{IJ}=A_{JI}$ car $a$ est symétrique. (b) <b>Positive</b> : $U^TAU=a(u_h,u_h)=\int\kappa|\nabla u_h|^2+\int_{\Gamma_F}\alpha u_h^2\ge0$ ; elle est <b>définie</b> positive dès que $\Gamma_F\ne\varnothing$ avec $\alpha>0$ (sinon les constantes annulent la forme). (c) <b>Creuse</b> : $A_{IJ}\ne0$ seulement si les sommets $I$ et $J$ appartiennent à un même triangle (les supports des chapeaux se chevauchent). (d) Souvent à structure de bande après une bonne numérotation.</p>
+<p><b>6. Énergie.</b> Si $\mathrm{mes}(\Gamma_F)=0$, il ne reste que le volume : $J(u)=\frac12\int_\Omega\kappa|\nabla u|^2-\int_\Omega fu$ (énergie interne moins travail de la source).</p>
+<p><b>7. Cas particulier.</b> Alors le bord est <b>entièrement</b> en Neumann homogène : problème de <b>Neumann pur</b>. (i) La solution est définie à une <b>constante près</b> : si $u$ convient, $u+C$ aussi, et $A$ est seulement semi-définie positive (noyau = les constantes, $A\mathbf 1=0$). (ii) Il faut une <b>condition de compatibilité</b> : en prenant $v=1$, $\int_\Omega f=0$ (ici le flux au bord est nul, donc la chaleur produite doit être nulle). Cela se voit sur l'énergie : $J(u+C)=J(u)-C\int_\Omega f$, qui n'est pas bornée inférieurement si $\int f\ne0$. (iii) Pour rendre le problème bien posé : fixer $u$ en un point, ou imposer $\int u=0$, ou ajouter un morceau de Robin ou de Dirichlet.</p></div></details></div>
+
+<div class="box ds"><div class="lbl">Exercice 2 — MEF-P1 en 2D/3D : quadratures et calculs élémentaires (5 points)</div>
+Sur $\hat T$ (sommets $(0,0),(1,0),(0,1)$, barycentre $\hat G=(\frac13,\frac13)$) on considère la formule
+$$\int_{\hat T}\hat\varphi\,d\hat{\mathbf x}\simeq\hat\varphi(0,0)+\hat\varphi(1,0)+\hat\varphi(0,1)-\tfrac52\,\hat\varphi(\tfrac13,\tfrac13).\qquad(1)$$
+<span class="muted">(Erratum : le sujet imprimé porte « $-5\hat\varphi(\frac13,\frac13)$ ». Avec ce poids, la formule donnerait $-2$ sur la constante $1$ au lieu de $\frac12$ ; seul le poids $-\frac52$ est cohérent avec la question 1 et avec la formule demandée à la question 4. On travaille donc avec $-\frac52$.)</span>
+<ol>
+<li>Montrer que (1) est exacte sur $\mathbb P_0$.</li>
+<li>Que peut-on dire de l'ordre ?</li>
+<li>Établir la formule correspondante sur $T^t$ (sommets $M_i^t$, barycentre $G^t$).</li>
+<li>Pour $F_i=\int_{T^t}f\psi_i^t$, montrer que (1) donne $\mathbf f^t\simeq\dfrac{\mathrm{mes}(T^t)}3\begin{pmatrix}6f(M_1^t)-5f(G^t)\\6f(M_2^t)-5f(G^t)\\6f(M_3^t)-5f(G^t)\end{pmatrix}$.</li>
+<li>En 3D (tétraèdre de sommets $(0,0,0),(1,0,0),(0,1,0),(0,0,1)$, $\hat G=(\frac14,\frac14,\frac14)$, $\mathrm{mes}(\hat T)=\frac16$), $\int_{\hat T}\hat\varphi\simeq\sum_{\text{4 sommets}}\hat\varphi-\beta\,\hat\varphi(\hat G)$ : déterminer $\beta$ pour que ce soit exact sur $\mathbb P_0$.</li>
+</ol>
+<details class="sol"><summary>Correction</summary><div>
+<p><b>1. Exactitude sur $\mathbb P_0$.</b> Une constante $\hat\varphi\equiv c$ : l'intégrale exacte est $c\,\mathrm{mes}(\hat T)=\frac c2$. La formule donne $c+c+c-\frac52c=\frac c2$ ✓. (<i>Règle générale : la somme des poids doit valoir $\mathrm{mes}(\hat T)$.</i>)</p>
+<p><b>2. Ordre.</b> Testons $\hat x$ : exact $\frac16$ ; formule $0+1+0-\frac52\cdot\frac13=1-\frac56=\frac16$ ✓ (et $\hat y$ de même par symétrie) : exacte sur $\mathbb P_1$. Testons $\hat x^2$ : exact $\frac1{12}$ ; formule $0+1+0-\frac52\cdot\frac19=\frac{13}{18}\ne\frac1{12}$. <b>La formule est d'ordre 1</b> (exacte sur $\mathbb P_1$, pas sur $\mathbb P_2$). Dire seulement « l'ordre est $\ge0$ » ne suffit pas : il faut tester le degré 1.</p>
+<p><b>3. Sur $T^t$.</b> $\int_{T^t}\varphi=2\,\mathrm{mes}(T^t)\int_{\hat T}\hat\varphi$ ; les sommets de $\hat T$ vont sur les $M_i^t$ et $\hat G$ sur $G^t=\frac{M_1^t+M_2^t+M_3^t}3$ :
+$$\int_{T^t}\varphi\simeq2\,\mathrm{mes}(T^t)\Bigl[\varphi(M_1^t)+\varphi(M_2^t)+\varphi(M_3^t)-\tfrac52\varphi(G^t)\Bigr].$$</p>
+<p><b>4. Vecteur source.</b> Avec $\varphi=f\psi_1^t$ : $\psi_1^t(M_1^t)=1$, $\psi_1^t(M_2^t)=\psi_1^t(M_3^t)=0$, $\psi_1^t(G^t)=\frac13$. Donc $f_1^t\simeq2\,\mathrm{mes}\bigl[f(M_1^t)-\frac52\cdot\frac13f(G^t)\bigr]=2\,\mathrm{mes}\bigl[f(M_1^t)-\frac56f(G^t)\bigr]=\frac{\mathrm{mes}(T^t)}3\bigl[6f(M_1^t)-5f(G^t)\bigr]$ ✓. Idem pour $i=2,3$. <i>Vérification :</i> si $f\equiv c$, la somme vaut $\frac{\mathrm{mes}}3(18c-15c)=c\,\mathrm{mes}(T^t)$ ✓.</p>
+<p><b>5. Le $\beta$ de la 3D.</b> Exactitude sur les constantes : $1+1+1+1-\beta=\mathrm{mes}(\hat T)=\frac16$, donc $\beta=4-\frac16=\frac{23}6$.</p></div></details></div>
+<div class="warn"><div class="lbl">L'exercice 3 du DST de 2025</div>
+Le sujet précise que l'exercice 3 est rédigé « sur une copie à part » : il ne figure pas dans le fichier fourni (le sujet annonce 4 pages, le fichier en contient 2). Il n'est donc pas traité ici.</div>
+
+<h3 id="sec-an06-coquilles">Pièges relevés dans ces annales</h3>
+<ul>
+<li><b>Le poids de la quadrature</b> : toujours vérifier d'abord que la somme des poids vaut $\mathrm{mes}(\hat T)$ ($\frac12$ en 2D, $\frac16$ en 3D). C'est le test qui a révélé le problème de l'énoncé de 2025.</li>
+<li><b>L'ordre</b> : « exacte sur $\mathbb P_0$ » ne donne que « ordre $\ge0$ ». Pour conclure, testez le degré suivant jusqu'à la première erreur.</li>
+<li><b>Neumann pur</b> : la compatibilité est $\int_\Omega f=\int_\Gamma g$ ; avec $g=0$ elle devient $\int_\Omega f=0$ (voir le chapitre 2b).</li>
+<li><b>Le facteur $2\,\mathrm{mes}(T^t)$</b> du changement de variable : $|\det B^t|$, pas $\mathrm{mes}(T^t)$ ; il est facile de l'oublier ou de le doubler.</li>
+</ul>
+</section>
+
+<!--AN:dst06:END-->
+
+
+<section class="chap">
+<h2><span class="num">6</span>Fiche de survie avant le DS</h2>
+<div class="tw"><table>
+<tr><th>Je dois savoir…</th><th>Réponse courte</th></tr>
+<tr><td>Définition d'un maillage</td><td>partition en éléments convexes, intersections = vide / sommet / arête entière</td></tr>
+<tr><td>Pas, qualité</td><td>$h_T=\max L_i$ ; $Q_T=\frac{\sqrt3}6\frac{h_T}{r_T}$ ; équilatéral : 1</td></tr>
+<tr><td>Aire, $r_T$, $R_T$</td><td>$\frac12|D|$ ; $\mathrm{mes}/d_T$ ; $\frac{L_1L_2L_3}{4\,\mathrm{mes}}$</td></tr>
+<tr><td>Fourier, Robin</td><td>$\vec q=-\kappa\nabla u$ ; $-\kappa\partial_nu=\alpha(u-u_E)$, $\alpha=\kappa/e=1/R$</td></tr>
+<tr><td>Limites de Robin</td><td>$\alpha\to0$ : Neumann ; $\alpha\to\infty$ : Dirichlet</td></tr>
+<tr><td>Dirichlet</td><td>$u=u_D$ ; <b>essentielle</b> : $u\in V_g$, tests $v\in V_0$ ($v=0$ sur $\Gamma_D$) ; élimination $\mathbb K_{\ell\ell}U_\ell=F_\ell-\mathbb K_{\ell D}U_D$, ou pénalisation $\mathbb K_{II}\mathrel{+}=\alpha_p$, $F_I\mathrel{+}=\alpha_pu_D$</td></tr>
+<tr><td>Neumann</td><td>$-\kappa\partial_nu=g$ (flux <b>sortant</b>) ; <b>naturelle</b> : $L\ni-\int_{\Gamma_N}gv$ ; $g=0$ : rien à coder ; seul : $\int f=\int g$ et $u$ à une constante près</td></tr>
+<tr><td>Normale sortante</td><td>1D : $n=-1$ en $0$, $+1$ en $L$ ; flux sortant $=-\kappa\partial_nu$ (en $x=0$ : $+\kappa u'(0)$)</td></tr>
+<tr><td>Forme variationnelle (D+N+R)</td><td>$a=\int\kappa\nabla u\nabla v+\int_{\Gamma_R}\alpha uv$ ; $L=\int fv-\int_{\Gamma_N}gv+\int_{\Gamma_R}\alpha u_Ev$</td></tr>
+<tr><td>Forme variationnelle</td><td>$a=\int\kappa\nabla u\nabla v+\int_{\Gamma_F}\alpha uv$ ; $L=\int fv+\int_{\Gamma_F}\alpha u_Ev$</td></tr>
+<tr><td>Galerkin P1</td><td>$u_h=\sum u_J\psi_J$, $A_{IJ}=a(\psi_J,\psi_I)$, $AU=F$</td></tr>
+<tr><td>Éléments finis</td><td>$k^t=\kappa|T|\nabla\psi_i\!\cdot\!\nabla\psi_j$ ; $f^t_i=|T|f/3$ ; $p^a=\frac{\alpha L}6\bigl(\begin{smallmatrix}2&1\\1&2\end{smallmatrix}\bigr)$ ; $e^a_i=\frac{\alpha u_EL}2$</td></tr>
+<tr><td>Assemblage</td><td>boucle triangles puis arêtes de bord ; <code>A(I_i,I_j) += k(i,j)</code></td></tr>
+<tr><td>Propriétés de $A$</td><td>creuse, symétrique, définie positive</td></tr>
+</table></div>
+<h4>Check-list (clique pour cocher)</h4>
+<ul class="chk">
+<li>Je sais démontrer aire, rayon inscrit/circonscrit et $Q=1$ pour l'équilatéral.</li>
+<li>Je sais lire un maillage et écrire <code>coord</code>, <code>tri</code>, <code>arete</code>.</li>
+<li>Je sais obtenir la formulation variationnelle avec Green et expliquer le rôle des conditions de bord.</li>
+<li>Je connais les fonctions chapeaux et pourquoi $A$ est creuse.</li>
+<li>Je sais calculer $\nabla\psi_i$ et $k^t$ sur un triangle, et faire un assemblage à la main.</li>
+<li>Je sais coder l'assemblage et le valider (symétrie, lignes de $K$ sommant à 0, test Dirichlet).</li>
+<li>Je sais dire, pour Dirichlet, Neumann et Robin : ce qu'on impose, la formule, si elle est essentielle ou naturelle, et où elle entre dans $a$, $L$, $A$ et $F$.</li>
+<li>Je sais écrire la formulation variationnelle avec les trois conditions à la fois (en découpant le terme de bord de Green).</li>
+<li>Je sais imposer Dirichlet (élimination, remplacement de ligne, pénalisation) et justifier le choix de $\alpha_p$.</li>
+<li>Je sais traiter une barre 1D à la main avec chaque condition, et vérifier le bilan des flux.</li>
+<li>Je sais <b>expliquer à l'oral ou par écrit</b>, en phrases, Dirichlet, Neumann et Robin (sens physique, formule, essentielle ou naturelle, cas limites) sans lire mes notes.</li>
+<li>Je sais répondre en 4 temps à une question de cours (définir, sens physique, formule, conséquence) et j'ai fait les 15 questions rédigées du chapitre 2b.</li>
+</ul>
+<p class="footer">Les supports fournis s'arrêtent à l'assemblage du système (chapitre 3) : l'application des conditions de Dirichlet par élimination, la résolution creuse et l'analyse d'erreur ne sont pas abordées ici.</p>
+</section>
+
+<section class="chap" id="qcm">
+<h2><span class="num">7</span>Teste-toi : QCM d'auto-évaluation</h2>
+<p class="lead">Réponds <b>sans regarder le cours</b>, puis lis la correction : chaque réponse est corrigée tout de suite, avec l'explication et un lien vers la section à revoir. Recommence autant de fois que tu veux (les choix sont mélangés) : ton <b>meilleur score</b> est mémorisé dans ton navigateur.</p>
+<div class="qcm" data-course="0706"></div>
+</section>
+</main>
+</div>
+
+<script>
+addEventListener('DOMContentLoaded', function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = Plot.el;
+  /* ----- maillage du TD ----- */
+  const P = { 1: [0, 0], 2: [0, 1], 3: [0, 2], 4: [1, 0], 5: [1, 1], 6: [1, 2], 7: [2, 0], 8: [3, 1], 9: [2, 2], 10: [2, 1] };
+  const T = [[10, 8, 9], [10, 7, 8], [5, 10, 9], [5, 9, 6], [2, 6, 3], [2, 5, 6], [2, 4, 5], [1, 4, 2]];
+  const B = [[1, 4], [4, 5], [5, 10], [10, 7], [7, 8], [8, 9], [9, 6], [6, 3], [3, 2], [2, 1]];
+  const g = document.getElementById('tdmesh'); const S = 100, X = p => 20 + P[p][0] * S, Y = p => 200 - P[p][1] * S;
+  const cols = ['f1', 'f2', 'f3', 'f4'];
+  T.forEach((t, i) => {
+    el('polygon', { points: t.map(p => X(p) + ',' + Y(p)).join(' '), class: cols[i % 4] }, g);
+    const cx = t.reduce((s, p) => s + X(p), 0) / 3, cy = t.reduce((s, p) => s + Y(p), 0) / 3;
+    const tx = el('text', { x: cx, y: cy + 5, 'text-anchor': 'middle', class: 'b tx2' }, g); tx.textContent = i + 1;
+  });
+  B.forEach(([a, b]) => el('line', { x1: X(a), y1: Y(a), x2: X(b), y2: Y(b), class: 'ln', style: 'stroke-width:3.2' }, g));
+  Object.keys(P).forEach(k => {
+    el('circle', { cx: X(k), cy: Y(k), r: 4, class: 'fs1' }, g);
+    const dx = (+k === 8) ? 14 : (P[k][0] === 0 ? -14 : 8), dy = P[k][1] === 2 ? -9 : P[k][1] === 0 ? 17 : (+k === 10 || +k === 5 ? 17 : -9);
+    const tx = el('text', { x: X(k) + dx, y: Y(k) + dy, 'text-anchor': 'middle', class: 'b' }, g); tx.textContent = k;
+  });
+
+  /* ----- motif creux de A pour le maillage du TD ----- */
+  (function () {
+    const n = 10, c = 22, M = Array.from({ length: n }, () => Array(n).fill(0));
+    T.forEach(t => t.forEach(i => t.forEach(j => M[i - 1][j - 1]++)));
+    const svg = el('svg', { viewBox: `0 0 ${n * c + 40} ${n * c + 40}`, width: 300 }, document.getElementById('spars'));
+    for (let i = 0; i < n; i++) {
+      const t1 = el('text', { x: 34 + i * c + c / 2, y: 14, 'text-anchor': 'middle', class: 'lt' }, svg); t1.textContent = i + 1;
+      const t2 = el('text', { x: 24, y: 34 + i * c + c / 2 + 4, 'text-anchor': 'end', class: 'lt' }, svg); t2.textContent = i + 1;
+      for (let j = 0; j < n; j++) el('rect', { x: 30 + j * c, y: 24 + i * c, width: c, height: c, class: M[i][j] ? 'on cell' : 'off cell', style: M[i][j] ? 'fill-opacity:' + (0.35 + 0.13 * M[i][j]) : '' }, svg);
+    }
+  })();
+
+  /* ----- dispersion k^t -> A ----- */
+  (function () {
+    const g2 = document.getElementById('scat'), n = 10, c = 19, I = [3, 7, 9];
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) el('rect', { x: j * c, y: i * c, width: c, height: c, class: 'cell', style: 'fill:none' }, g2);
+    I.forEach((a, i) => I.forEach((b, j) => el('rect', { x: (b - 1) * c, y: (a - 1) * c, width: c, height: c, class: 'new cell', style: 'fill-opacity:.75' }, g2)));
+  })();
+});
+</script>
+</body>
+</html>

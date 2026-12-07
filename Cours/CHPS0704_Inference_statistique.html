@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CHPS0704 — Inférence statistique</title>
+<script>(function(){if(/[?&]print/.test(location.search))return;var q=/[?&]partie=(cours|td|annales)/.exec(location.search),p=q&&q[1];if(!p){try{p=localStorage.getItem("part:"+location.pathname.split("/").pop())}catch(e){}}document.documentElement.setAttribute("data-part",p==="td"||p==="annales"?p:"cours")})()</script>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<script defer src="assets/katex/katex.min.js"></script>
+<script defer src="assets/katex/contrib/auto-render.min.js"></script>
+<script defer src="assets/app.js"></script>
+<script defer src="assets/xf.js"></script>
+<script defer src="assets/data-0704.js"></script>
+<script defer src="assets/qcm.js"></script>
+<script defer src="assets/extras.js"></script>
+</head>
+<body class="c0704">
+
+<header class="hero"><div class="in">
+  <div class="crumb"><a href="index.html">Tous les cours</a><span class="chip">CHPS0704</span><span>Master 1 CHPS · L. Brenner</span></div>
+  <h1>Inférence statistique<br>et modélisation</h1>
+  <p class="sub">Estimer un paramètre, encadrer cette estimation, puis trancher une hypothèse : tout ce qu'il faut pour le DST, sans le superflu.</p>
+  <div class="meta"><span>Estimation ponctuelle</span><span>Moments &amp; maximum de vraisemblance</span><span>Intervalles de confiance</span><span>Tests d'hypothèses</span><span>Normalité</span><span>ANOVA</span><span>Annales</span></div>
+</div></header>
+
+<div class="layout">
+<nav class="toc" aria-label="Sommaire"></nav>
+<main>
+
+<!-- ===================================================== 0 -->
+<section class="chap">
+<h2><span class="num">0</span>La carte du cours</h2>
+<p class="lead">On ne connaît jamais toute la population. On observe un <b>échantillon</b>, et on en tire des conclusions <b>avec une probabilité d'erreur maîtrisée</b>. Tout le cours tient dans cette phrase.</p>
+
+<figure class="fig">
+<svg viewBox="0 0 760 250" width="760" role="img" aria-label="De la population à l'inférence">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--stext)"/></marker></defs>
+  <ellipse cx="110" cy="125" rx="95" ry="85" class="f1"/>
+  <text x="110" y="62" text-anchor="middle" class="b">POPULATION</text>
+  <text x="110" y="128" text-anchor="middle">paramètres inconnus</text>
+  <text x="110" y="148" text-anchor="middle" class="tx1">μ, σ², p</text>
+  <ellipse cx="320" cy="125" rx="62" ry="52" class="f2"/>
+  <text x="320" y="108" text-anchor="middle" class="b">ÉCHANTILLON</text>
+  <text x="320" y="128" text-anchor="middle">X₁,…,Xₙ i.i.d.</text>
+  <text x="320" y="148" text-anchor="middle" class="tx2">X̄, S², p̂</text>
+  <path d="M205,125 L255,125" class="ln" marker-end="url(#ar)"/><text x="230" y="115" text-anchor="middle" class="lt">tirage</text>
+  <path d="M382,125 L440,125" class="ln" marker-end="url(#ar)"/>
+  <rect x="445" y="20" width="305" height="62" rx="12" class="f3"/><text x="598" y="46" text-anchor="middle" class="b">① ESTIMER</text><text x="598" y="66" text-anchor="middle" class="lt">une valeur (moments, max. de vraisemblance)</text>
+  <rect x="445" y="94" width="305" height="62" rx="12" class="f4"/><text x="598" y="120" text-anchor="middle" class="b">② ENCADRER</text><text x="598" y="140" text-anchor="middle" class="lt">intervalle de confiance au niveau 1−α</text>
+  <rect x="445" y="168" width="305" height="62" rx="12" class="f5"/><text x="598" y="194" text-anchor="middle" class="b">③ DÉCIDER</text><text x="598" y="214" text-anchor="middle" class="lt">test d'hypothèses, p-value</text>
+</svg>
+<figcaption>Statistique inférentielle = faire des inférences sur la population à partir d'un échantillon.</figcaption>
+</figure>
+
+<h3>Vocabulaire indispensable</h3>
+<div class="tw"><table>
+<tr><th>Notion</th><th>Notation</th><th>Nature</th><th>Exemple</th></tr>
+<tr><td>Paramètre de la population</td><td>$\mu,\ \sigma^2,\ p$ (ou $\theta$)</td><td>constante <b>inconnue</b></td><td>taille moyenne des Français</td></tr>
+<tr><td>Échantillon (modèle)</td><td>$X_1,\dots,X_n$</td><td>variables aléatoires i.i.d.</td><td>avant le tirage</td></tr>
+<tr><td>Réalisation</td><td>$x_1,\dots,x_n$</td><td>nombres</td><td>les 10 tailles mesurées</td></tr>
+<tr><td><b>Estimateur</b></td><td>$\hat\theta=f(X_1,\dots,X_n)$</td><td>variable aléatoire</td><td>$\bar X_n$</td></tr>
+<tr><td><b>Estimation</b></td><td>$\hat\theta(x_1,\dots,x_n)$</td><td>nombre réel</td><td>$\bar x=1{,}70$ m</td></tr>
+</table></div>
+
+<div class="key"><div class="lbl">À retenir</div>
+<b>L'estimateur reste le même, l'estimation change à chaque tirage.</b> Un estimateur doit être entièrement calculable à partir des données (il ne peut pas contenir le paramètre inconnu : $T=\sigma\,X_1$ n'est pas un estimateur de $\mu$).</div>
+
+<h3>Boîte à outils de probabilités</h3>
+<div class="grid2">
+<div class="box plain"><div class="lbl">Espérance &amp; variance</div>
+$E(aX+b)=aE(X)+b$<br>
+$\mathrm{Var}(aX+b)=a^2\mathrm{Var}(X)$<br>
+$\mathrm{Var}(X)=E(X^2)-E(X)^2 \;\Rightarrow\; E(X^2)=\mathrm{Var}(X)+E(X)^2$<br>
+Indépendantes : $\mathrm{Var}(X+Y)=\mathrm{Var}(X)+\mathrm{Var}(Y)$
+</div>
+<div class="box plain"><div class="lbl">Moyenne empirique (i.i.d.)</div>
+$E(\bar X_n)=\mu$<br>
+$\mathrm{Var}(\bar X_n)=\dfrac{\sigma^2}{n}$<br>
+Si $X_i\sim\mathcal N(\mu,\sigma^2)$ alors $\bar X_n\sim\mathcal N(\mu,\sigma^2/n)$<br>
+Loi centrée réduite : $Z=\dfrac{X-\mu}{\sigma}\sim\mathcal N(0,1)$
+</div>
+</div>
+<div class="warn"><div class="lbl">Piège de notation</div>
+On divise par l'<b>écart-type</b> $\sigma$ (pas par $\sigma^2$) pour centrer-réduire. Et $\mathrm{Var}(\bar X_n)=\sigma^2/n$ est la variance de la <i>moyenne</i>, pas la variance de l'échantillon : dans le cours elle est (maladroitement) notée $s_n$.</div>
+</section>
+
+<!-- ===================================================== 1 -->
+<section class="chap">
+<h2><span class="num">1</span>Qualité d'un estimateur : biais, variance, EQM</h2>
+
+<div class="def"><div class="lbl">Définitions</div>
+Soit $T$ un estimateur de $\theta$.
+<ul>
+<li><b>Biais</b> : $b(T)=E(T)-\theta$. Sans biais si $E(T)=\theta$ ; asymptotiquement sans biais si $b(T)\to0$ quand $n\to\infty$.</li>
+<li><b>Erreur quadratique moyenne</b> (risque quadratique) : $R(T)=E\big[(T-\theta)^2\big]$.</li>
+</ul></div>
+
+<div class="thm"><div class="lbl">Décomposition biais–variance</div>
+$$R(T)=\mathrm{Var}(T)+b(T)^2$$
+<i>Preuve.</i> On écrit $T-\theta=(T-E T)+(E T-\theta)$ ; le double produit s'annule car $E(T-ET)=0$. $\square$</div>
+
+<div class="xf" data-x="eqm"></div>
+<figure class="fig">
+<svg viewBox="0 0 720 200" width="720" role="img" aria-label="Biais et variance : cibles">
+  <g transform="translate(10,10)">
+   <g id="tg"><circle cx="80" cy="85" r="75" class="thin"/><circle cx="80" cy="85" r="50" class="thin"/><circle cx="80" cy="85" r="25" class="thin"/></g>
+   <circle cx="73" cy="80" r="4.2" class="fs1"/><circle cx="88" cy="90" r="4.2" class="fs1"/><circle cx="82" cy="76" r="4.2" class="fs1"/><circle cx="76" cy="92" r="4.2" class="fs1"/><circle cx="85" cy="82" r="4.2" class="fs1"/>
+   <text x="80" y="182" text-anchor="middle" class="b">juste et précis</text></g>
+  <g transform="translate(190,10)">
+   <circle cx="80" cy="85" r="75" class="thin"/><circle cx="80" cy="85" r="50" class="thin"/><circle cx="80" cy="85" r="25" class="thin"/>
+   <circle cx="45" cy="55" r="4.2" class="fs2"/><circle cx="115" cy="50" r="4.2" class="fs2"/><circle cx="110" cy="120" r="4.2" class="fs2"/><circle cx="50" cy="115" r="4.2" class="fs2"/><circle cx="82" cy="85" r="4.2" class="fs2"/>
+   <text x="80" y="182" text-anchor="middle" class="b">juste mais dispersé</text></g>
+  <g transform="translate(370,10)">
+   <circle cx="80" cy="85" r="75" class="thin"/><circle cx="80" cy="85" r="50" class="thin"/><circle cx="80" cy="85" r="25" class="thin"/>
+   <circle cx="120" cy="52" r="4.2" class="fs4"/><circle cx="126" cy="60" r="4.2" class="fs4"/><circle cx="116" cy="62" r="4.2" class="fs4"/><circle cx="123" cy="48" r="4.2" class="fs4"/><circle cx="129" cy="55" r="4.2" class="fs4"/>
+   <text x="80" y="182" text-anchor="middle" class="b">précis mais biaisé</text></g>
+  <g transform="translate(550,10)">
+   <circle cx="80" cy="85" r="75" class="thin"/><circle cx="80" cy="85" r="50" class="thin"/><circle cx="80" cy="85" r="25" class="thin"/>
+   <circle cx="125" cy="40" r="4.2" class="fs3"/><circle cx="130" cy="110" r="4.2" class="fs3"/><circle cx="100" cy="30" r="4.2" class="fs3"/><circle cx="140" cy="75" r="4.2" class="fs3"/><circle cx="105" cy="115" r="4.2" class="fs3"/>
+   <text x="80" y="182" text-anchor="middle" class="b">biaisé et dispersé</text></g>
+</svg>
+<figcaption>Le centre de la cible est $\theta$ ; chaque point est une estimation. EQM = dispersion + (décalage du centre)².</figcaption></figure>
+
+<h3>Le réflexe : calculer $E(T)$ puis $\mathrm{Var}(T)$</h3>
+<div class="ex"><div class="lbl">Exemple du cours — estimer $\mu$</div>
+<div class="tw"><table>
+<tr><th>Estimateur</th><th>$E(T)$</th><th>Biais</th><th>Verdict</th></tr>
+<tr><td>$T_1=X_1$</td><td>$\mu$</td><td>$0$</td><td>sans biais (mais $\mathrm{Var}=\sigma^2$ : ne s'améliore pas avec $n$)</td></tr>
+<tr><td>$T_2=2X_2+1$</td><td>$2\mu+1$</td><td>$\mu+1$</td><td>biaisé</td></tr>
+<tr><td>$T_3=\bar X_n$</td><td>$\mu$</td><td>$0$</td><td>sans biais, $\mathrm{Var}=\sigma^2/n$</td></tr>
+<tr><td>$T_4=\frac{X_2+X_3}{2}$</td><td>$\mu$</td><td>$0$</td><td>sans biais, $\mathrm{Var}=\sigma^2/2$</td></tr>
+<tr><td>$T_5=\max_i X_i$</td><td>$>\mu$</td><td>$>0$</td><td>biaisé (le max dépasse « en moyenne » la moyenne)</td></tr>
+<tr><td>$T_6=\bar X_n^{\,2}$ (pour $\mu^2$)</td><td>$\mu^2+\sigma^2/n$</td><td>$\sigma^2/n$</td><td>biaisé mais asymptotiquement sans biais</td></tr>
+</table></div>
+Comparaison par EQM : $R(X_1)=\sigma^2 > R(\bar X_n)=\sigma^2/n$ ⇒ $\bar X_n$ est meilleur, et $R(\bar X_n)\to0$ : il est <b>convergent</b>.
+</div>
+
+<h3>Estimer la variance : pourquoi $n-1$ ?</h3>
+<p>Trois candidats pour estimer $\sigma^2$ (notations du cours) :</p>
+$$S_n^2=\frac1n\sum_{i=1}^n(X_i-\bar X_n)^2,\qquad S_{n-1}^2=\frac1{n-1}\sum_{i=1}^n(X_i-\bar X_n)^2.$$
+
+<div class="xf" data-x="var-emp"></div>
+<div class="thm"><div class="lbl">Démonstration propre du biais (à savoir refaire)</div>
+Développer : $\displaystyle \sum(X_i-\bar X_n)^2=\sum X_i^2-n\bar X_n^2$. Donc
+$$E(S_n^2)=\frac1n\sum E(X_i^2)-E(\bar X_n^2)=(\sigma^2+\mu^2)-\Big(\frac{\sigma^2}{n}+\mu^2\Big)=\frac{n-1}{n}\,\sigma^2 .$$
+Biais de $S_n^2$ : $-\sigma^2/n$ (il <b>sous-estime</b>). Asymptotiquement sans biais. Et $\dfrac{n}{n-1}S_n^2=S_{n-1}^2$ est <b>sans biais</b>.</div>
+
+<div class="key"><div class="lbl">Qui est le meilleur ? (cas gaussien)</div>
+$$R(S_n^2)=\frac{2n-1}{n^2}\sigma^4\quad<\quad R(S_{n-1}^2)=\frac{2}{n-1}\sigma^4$$
+L'estimateur biaisé $S_n^2$ a un EQM <b>plus petit</b> : c'est le fameux compromis biais/variance. « Sans biais » n'est pas synonyme de « meilleur » ; en pratique on prend quand même $S_{n-1}^2$ pour construire les IC et les tests (c'est lui qu'on utilise avec la loi de Student/χ²).</div>
+
+<div class="tw"><table>
+<tr><th>Propriété</th><th>Signification</th></tr>
+<tr><td>Sans biais</td><td>$E(T)=\theta$ pour tout $n$</td></tr>
+<tr><td>Asympt. sans biais</td><td>$E(T)\to\theta$</td></tr>
+<tr><td>Convergent (consistant)</td><td>$T\to\theta$ quand $n\to\infty$ (suffit : biais $\to0$ et $\mathrm{Var}\to0$, i.e. $R\to0$)</td></tr>
+<tr><td>Efficace</td><td>variance minimale parmi les sans biais (borne de Cramér–Rao)</td></tr>
+</table></div>
+</section>
+
+<!-- ===================================================== 2 -->
+<section class="chap">
+<h2><span class="num">2</span>Méthode des moments</h2>
+<div class="def"><div class="lbl">Principe</div>
+On <b>égale moments théoriques et moments empiriques</b>.
+$$m_k=E(X^k)\qquad\longleftrightarrow\qquad m'_k=\frac1n\sum_{i=1}^n X_i^k$$
+(moment d'ordre 1 : position ; centré d'ordre 2 : dispersion ; ordre 3 : asymétrie ; ordre 4 : aplatissement.)</div>
+
+<h4>Recette en 4 étapes</h4>
+<ol>
+<li>Écrire les moments théoriques en fonction des paramètres (cela dépend de la loi).</li>
+<li>Calculer les moments empiriques.</li>
+<li>Égaler : $m_k=m'_k$.</li>
+<li>Résoudre le système. <b>Autant d'équations que de paramètres.</b></li>
+</ol>
+
+<div class="xf" data-x="moments"></div>
+<div class="tw"><table>
+<tr><th>Loi</th><th>Moments théoriques</th><th>Estimateurs par moments</th></tr>
+<tr><td>Bernoulli$(p)$</td><td>$m_1=p$</td><td>$\hat p_n=\bar X_n$</td></tr>
+<tr><td>Normale $\mathcal N(\mu,\sigma^2)$</td><td>$m_1=\mu$, $m_2=\mu^2+\sigma^2$</td><td>$\hat\mu=\bar X$, $\ \hat\sigma^2=\frac1n\sum X_i^2-\bar X^2$</td></tr>
+<tr><td>Exponentielle$(\lambda)$</td><td>$m_1=1/\lambda$</td><td>$\hat\lambda_n=1/\bar X$</td></tr>
+<tr><td>Gamma$(\alpha,\beta)$</td><td>$m_1=\alpha\beta$, $m_2=\alpha(\alpha+1)\beta^2$</td><td>$\hat\alpha=\dfrac{\bar X^2}{\frac1n\sum X_i^2-\bar X^2}$, $\ \hat\beta=\dfrac{\frac1n\sum X_i^2-\bar X^2}{\bar X}$</td></tr>
+</table></div>
+
+<h3>Détail du cas Gamma (le plus technique)</h3>
+<p>On a $\alpha\beta=m_1'$ et $\alpha(\alpha+1)\beta^2=m_2'$. En remplaçant $\beta=m_1'/\alpha$ dans la 2<sup>e</sup> équation : $\alpha(\alpha+1)\,\dfrac{m_1'^2}{\alpha^2}=m_2'$, donc $\alpha+1=\dfrac{m_2'}{m_1'^2}$ et
+$$\hat\alpha=\frac{m_1'^2}{m_2'-m_1'^2},\qquad \hat\beta=\frac{m_1'}{\hat\alpha}=\frac{m_2'-m_1'^2}{m_1'}.$$</p>
+
+<h3>Cas « général » : $\theta$ caché dans $E(X)$</h3>
+<div class="ex"><div class="lbl">Exemple du cours</div>
+$E(X)=2\sqrt{\dfrac{2}{\pi\theta}}$. On inverse la fonction : $\theta=\dfrac{8}{\pi\,E(X)^2}$, donc $\hat\theta_n=\dfrac{8}{\pi\bar X_n^2}$. De même, comme $\mathrm{Var}(X)=\big(3-\frac8\pi\big)\frac1\theta$, on estime la variance par $\hat v_n=\big(3-\frac8\pi\big)\dfrac{\pi\bar X_n^2}{8}$.
+<br><b>Règle :</b> si $E(X)=g(\theta)$ alors $\hat\theta=g^{-1}(\bar X_n)$.</div>
+
+<div class="warn"><div class="lbl">Attention</div>
+La méthode des moments est simple mais peut donner des estimateurs <b>biaisés</b> (ex. $\hat\sigma^2$ ci-dessus a le facteur $1/n$) et pas toujours optimaux. D'où la méthode suivante.</div>
+</section>
+
+<!-- ===================================================== 3 -->
+<section class="chap">
+<h2><span class="num">3</span>Maximum de vraisemblance</h2>
+<div class="def"><div class="lbl">Principe</div>
+Parmi toutes les valeurs possibles de $\theta$, on choisit celle qui rend <b>l'échantillon observé le plus plausible</b>.
+$$L_\theta(X_1,\dots,X_n)=\prod_{i=1}^n f_\theta(X_i)\quad(\text{ou } p_\theta(X_i)\text{ si discret}),\qquad \ell_\theta=\ln L_\theta=\sum_{i=1}^n\ln f_\theta(X_i),\qquad \hat\theta_n=\arg\max_\theta L_\theta .$$
+On passe au <b>log</b> : le produit devient une somme (et le log est croissant, donc même maximum).</div>
+
+<div class="xf" data-x="vraisemblance"></div>
+<h4>Recette</h4>
+<ol>
+<li>Écrire la vraisemblance $L$ (produit) puis $\ell=\ln L$.</li>
+<li>Dériver : $\dfrac{\partial\ell}{\partial\theta}=0$ (pour plusieurs paramètres : une équation par paramètre).</li>
+<li>Résoudre, <b>vérifier que c'est un maximum</b> (dérivée seconde $<0$).</li>
+</ol>
+
+<h3>Exemple 1 — Bernoulli</h3>
+$$L_p=\prod p^{X_i}(1-p)^{1-X_i},\quad \ell_p=\sum X_i\ln p+\Big(n-\sum X_i\Big)\ln(1-p)$$
+$$\ell_p'=\frac{\sum X_i}{p}-\frac{n-\sum X_i}{1-p}=0\ \Longrightarrow\ \hat p_n=\frac1n\sum X_i=\bar X_n .$$
+<div class="xf" data-x="mv-bern"></div>
+<figure class="fig"><div id="mv"></div>
+<div class="ctl"><label>n = <input id="mvn" type="range" min="5" max="60" value="10"> <output id="mvno">10</output></label>
+<label>succès k = <input id="mvk" type="range" min="0" max="10" value="7"> <output id="mvko">7</output></label></div>
+<figcaption>Log-vraisemblance (normalisée) de Bernoulli : le maximum est atteint en $\hat p=k/n$. Plus $n$ est grand, plus le pic est étroit (estimation précise).</figcaption></figure>
+
+<h3>Exemple 2 — Normale $\mathcal N(\mu,\sigma^2)$</h3>
+$$\ell_{\mu,\sigma^2}=-\frac n2\ln(2\pi)-\frac n2\ln\sigma^2-\frac1{2\sigma^2}\sum_{i=1}^n(X_i-\mu)^2 .$$
+$$\frac{\partial\ell}{\partial\mu}=\frac1{\sigma^2}\sum(X_i-\mu)=0\Rightarrow\hat\mu=\bar X_n,\qquad
+\frac{\partial\ell}{\partial\sigma^2}=-\frac n{2\sigma^2}+\frac1{2\sigma^4}\sum(X_i-\mu)^2=0\Rightarrow\hat\sigma^2=\frac1n\sum(X_i-\bar X_n)^2 .$$
+<div class="xf" data-x="mv-normal"></div>
+<p>(Le cours utilise König–Huyghens : $\sum(X_i-\mu)^2=\sum(X_i-\bar X)^2+n(\bar X-\mu)^2$, ce qui rend visible que $\mu$ s'optimise en $\bar X$.) On retrouve l'estimateur biaisé $S_n^2$.</p>
+
+<h3>Exemple 3 — Exponentielle (à savoir refaire)</h3>
+$\ell_\lambda=n\ln\lambda-\lambda\sum X_i\ \Rightarrow\ \dfrac n\lambda-\sum X_i=0\ \Rightarrow\ \hat\lambda=\dfrac1{\bar X_n}$ (même résultat que les moments).
+
+<div class="warn"><div class="lbl">Quand la dérivée ne marche pas</div>
+Loi uniforme $\mathcal U(0,\theta)$ : $L=\theta^{-n}\,\mathbf 1_{\theta\ge\max X_i}$ est <b>décroissante</b> en $\theta$, donc maximale au plus petit $\theta$ permis : $\hat\theta=\max_i X_i$ (aucune dérivée à annuler). On fait un raisonnement direct sur le domaine.</div>
+
+<h3>Pourquoi on aime le maximum de vraisemblance</h3>
+<ul>
+<li>Estimateurs <b>consistants</b>, <b>asymptotiquement normaux</b> et <b>efficaces</b> (atteignent la borne de Cramér–Rao).</li>
+<li>Largement utilisé ; mais dérivées parfois pénibles ou inexistantes → on passe à l'optimisation numérique.</li>
+</ul>
+
+<h3>Optimisation numérique</h3>
+<p><b>Newton–Raphson</b> (zéros d'une fonction) : $x_{n+1}=x_n-\dfrac{f(x_n)}{f'(x_n)}$. Pour l'EMV on l'applique à $f=\ell'$ (la dérivée de la log-vraisemblance). Convergence très rapide près de la solution.</p>
+<div class="ex"><div class="lbl">Exemple du cours : $\sqrt2$</div>
+$f(x)=x^2-2$, $x_0=1$ : $x_1=1{,}5$, $x_2=1{,}4167$, $x_3=1{,}4142$, $x_4=1{,}4142$. Le nombre de décimales exactes double environ à chaque itération.</div>
+<p>Autres méthodes citées : <b>descente de gradient</b> (minimum d'une fonction : on minimise $-\ell$) et sa version <b>stochastique</b> (sur un sous-échantillon aléatoire).</p>
+
+<div class="tw"><table>
+<tr><th></th><th>Moments</th><th>Max. de vraisemblance</th></tr>
+<tr><td>Idée</td><td>égaler moments théoriques/empiriques</td><td>maximiser la plausibilité des données</td></tr>
+<tr><td>Calcul</td><td>système d'équations algébriques</td><td>dérivation de $\ell$ (ou optimisation numérique)</td></tr>
+<tr><td>Qualité</td><td>consistant, parfois biaisé/peu efficace</td><td>consistant, asymptotiquement efficace et normal</td></tr>
+<tr><td>Bernoulli / Exp.</td><td colspan="2" class="c">mêmes résultats : $\hat p=\bar X$, $\hat\lambda=1/\bar X$</td></tr>
+</table></div>
+</section>
+
+<!-- ===================================================== 4 -->
+<section class="chap">
+<h2><span class="num">4</span>Intervalles de confiance</h2>
+<p class="lead">Un seul chiffre (« la taille moyenne est 1,70 m ») ne dit rien de sa précision. Un IC donne une <b>fourchette</b> : « entre 1,68 m et 1,72 m, avec 95 % de confiance ».</p>
+
+<div class="def"><div class="lbl">Définition</div>
+Un intervalle de confiance de niveau $1-\alpha$ pour $\theta$ est un intervalle <b>aléatoire</b> $[L^-(X_n);L^+(X_n)]$ tel que
+$$P_\theta\big(L^-(X_n)\le\theta\le L^+(X_n)\big)\ \ge\ 1-\alpha .$$</div>
+<div class="xf" data-x="ic-def"></div>
+<div class="warn"><div class="lbl">Interprétation correcte</div>
+Ce sont les <b>bornes</b> qui sont aléatoires, pas $\theta$. Sur 100 échantillons, environ $100(1-\alpha)$ intervalles contiennent la vraie valeur. Une fois calculé, <i>ce</i> intervalle contient $\theta$ ou non — on ne dit pas « $\theta$ a 95 % de chances d'être dedans ». Essaie la simulation :</div>
+
+<figure class="fig"><div id="icsim"></div>
+<div class="ctl"><button id="icgo">Tirer 40 échantillons</button><span id="icres">—</span></div>
+<figcaption>IC à 95 % pour $\mu=0$ (variance connue, $n=10$). Rouge : l'intervalle rate $\mu$. En moyenne 5 % ratent.</figcaption></figure>
+
+<h3>Méthode universelle : la fonction pivotale</h3>
+<div class="def"><div class="lbl">Fonction pivotale $\Pi(X_n,\theta)$</div>
+Variable aléatoire, <b>monotone en $\theta$</b>, dont la <b>loi ne dépend pas de $\theta$</b>.</div>
+<ol>
+<li>Trouver un pivot $\Pi(X_n,\theta)$ (ex. $\sqrt n\,\frac{\bar X-\mu}{\sigma}$).</li>
+<li>Lire dans les tables les quantiles $q_1,q_2$ de sa loi avec $P(q_1\le\Pi\le q_2)=1-\alpha$.</li>
+<li>« Isoler » $\theta$ dans $q_1\le\Pi(X_n,\theta)\le q_2$ → bornes $L^-,L^+$.</li>
+</ol>
+
+<h3>Les trois lois à connaître</h3>
+<div class="grid3">
+<div class="box plain"><div class="lbl">Normale $\mathcal N(0,1)$</div>symétrique ; quantile $z_{\alpha/2}$ tel que $P(Z>z_{\alpha/2})=\alpha/2$.</div>
+<div class="box plain"><div class="lbl">$\chi^2$ à $\nu$ d.d.l.</div>$\chi^2_\nu=X_1^2+\dots+X_\nu^2$ ($X_i\sim\mathcal N(0,1)$ indép.). À valeurs <b>positives</b>, asymétrique.</div>
+<div class="box plain"><div class="lbl">Student $T_\nu$</div>$T_\nu=\dfrac{X}{\sqrt{\chi^2_\nu/\nu}}$ ($X\sim\mathcal N(0,1)$ indép. du $\chi^2$). Symétrique, $E=0$, queues plus lourdes ; $\to\mathcal N(0,1)$ si $\nu\to\infty$.</div>
+</div>
+<div class="xf" data-x="student-def"></div>
+<figure class="fig"><div id="lois"></div><figcaption>Student (d.d.l. 3 et 10) vs normale : plus de masse dans les queues pour les petits $\nu$ ⇒ intervalles plus larges. À droite : $\chi^2$ à 9 d.d.l., asymétrique.</figcaption></figure>
+
+<h3>Tableau de bord : quel IC pour quel problème ?</h3>
+<div class="tw"><table>
+<tr><th>Paramètre</th><th>Hypothèses</th><th>Pivot</th><th>Intervalle de niveau $1-\alpha$</th></tr>
+<tr><td>Moyenne $\mu$</td><td>gaussien, $\sigma$ <b>connu</b></td><td>$\sqrt n\frac{\bar X-\mu}{\sigma}\sim\mathcal N(0,1)$</td><td>$\bar X\pm z_{\alpha/2}\dfrac{\sigma}{\sqrt n}$</td></tr>
+<tr><td>Moyenne $\mu$</td><td>gaussien, $\sigma$ <b>inconnu</b></td><td>$\sqrt n\frac{\bar X-\mu}{S_{n-1}}\sim T_{n-1}$</td><td>$\bar X\pm t_{n-1;\alpha/2}\dfrac{S_{n-1}}{\sqrt n}$</td></tr>
+<tr><td>Variance $\sigma^2$</td><td>gaussien</td><td>$\dfrac{(n-1)S_{n-1}^2}{\sigma^2}\sim\chi^2_{n-1}$</td><td>$\Big[\dfrac{(n-1)S^2}{\chi^2_{n-1;1-\alpha/2}}\,;\,\dfrac{(n-1)S^2}{\chi^2_{n-1;\alpha/2}}\Big]$</td></tr>
+<tr><td>Proportion $p$</td><td>grand $n$ (asymptotique)</td><td>$\sqrt n\frac{\hat p-p}{\sqrt{p(1-p)}}\approx\mathcal N(0,1)$</td><td>$\hat p\pm z_{\alpha/2}\sqrt{\dfrac{\hat p(1-\hat p)}{n}}$</td></tr>
+</table></div>
+<div class="xf" data-x="ic-z"></div>
+<div class="xf" data-x="ic-t"></div>
+<div class="xf" data-x="ic-var"></div>
+<div class="xf" data-x="ic-p"></div>
+<p><span class="pill">Notation</span> $z_{\alpha/2}=\Phi^{-1}(1-\alpha/2)$ : le quantile qui laisse $\alpha/2$ à droite. Lecture de table : niveau 90 % → $1{,}645$ ; 95 % → $1{,}96$ ; 98 % → $2{,}33$ ; 99 % → $2{,}576$.</p>
+
+<figure class="fig"><div id="zfig"></div><figcaption>IC bilatéral : on coupe $\alpha/2$ dans chaque queue ; la zone centrale vaut $1-\alpha$.</figcaption></figure>
+
+<h3>Exemples du cours (refaits et vérifiés)</h3>
+<div class="ex"><div class="lbl">Échantillon : n = 10 tailles</div>
+$1{,}86;\ 1{,}68;\ 1{,}58;\ 1{,}69;\ 1{,}55;\ 1{,}47;\ 1{,}84;\ 1{,}89;\ 1{,}76;\ 1{,}67$ ⇒ $\bar x=1{,}699\approx1{,}70$, $S_{n-1}=0{,}1399$.
+<ol>
+<li><b>Variance connue</b>, IC à 98 % ($z_{0{,}01}=2{,}33$). Le cours prend l'écart-type $\sigma=0{,}1$ : $1{,}70\pm2{,}33\times\frac{0{,}1}{\sqrt{10}}=1{,}70\pm0{,}073=[1{,}626\,;\,1{,}773]$.
+<div class="warn" style="margin:.6em 0"><div class="lbl">Coquille du cours</div>La diapo écrit « variance $=0{,}1\,m^2$ » mais calcule avec $\sigma=0{,}1$. Si c'était vraiment la variance, $\sigma=\sqrt{0{,}1}=0{,}316$ et l'IC serait $[1{,}47\,;\,1{,}93]$. Dans un exercice, <b>repère toujours si on te donne $\sigma$ ou $\sigma^2$</b>.</div></li>
+<li><b>Variance inconnue</b>, IC à 98 % : $t_{9;0{,}99}=2{,}821$ ; $1{,}70\pm2{,}821\times\frac{0{,}1399}{\sqrt{10}}=[1{,}575\,;\,1{,}824]$ (plus large : on paie l'ignorance de $\sigma$).</li>
+<li><b>Amplitude fixée</b> $\varepsilon=0{,}1$ : $\varepsilon=t\,\frac{S}{\sqrt n}$ ⇒ $t=\frac{0{,}1\sqrt{10}}{0{,}1399}=2{,}26=t_{9;0{,}975}$ : on a donc un niveau de <b>95 %</b> (la fin de la diapo est confuse ; la méthode est : calculer $t=\varepsilon\sqrt n/S$, puis lire le niveau dans la table).</li>
+<li><b>IC de la variance</b> à 98 % : $\chi^2_{9;0{,}01}=2{,}088$ et $\chi^2_{9;0{,}99}=21{,}666$ ⇒ $\sigma^2\in\Big[\dfrac{9\times0{,}1399^2}{21{,}666}\,;\,\dfrac{9\times0{,}1399^2}{2{,}088}\Big]=[0{,}0081\,;\,0{,}0843]$, soit $\sigma\in[0{,}090\,;\,0{,}290]$. (La diapo affiche $[0{,}07;0{,}29]$ : la borne $0{,}29$ correspond à $\sigma$, pas à $\sigma^2$.)</li>
+</ol></div>
+
+<div class="ex"><div class="lbl">Proportion et taille d'échantillon</div>
+<b>100 individus, 60 yeux bleus</b>, IC à 90 % ($z=1{,}645$) : $0{,}6\pm1{,}645\sqrt{\frac{0{,}6\times0{,}4}{100}}=0{,}6\pm0{,}081=[0{,}519\,;\,0{,}681]$.<br>
+<b>Quelle taille $n$ pour une largeur donnée ?</b> Largeur $=2z\sqrt{\hat p(1-\hat p)/n}$. Avec $\hat p=0{,}04$, $z=1{,}96$ et largeur $0{,}01$ :
+$$n=\frac{4z^2\hat p(1-\hat p)}{0{,}01^2}=\frac{4\times1{,}96^2\times0{,}04\times0{,}96}{0{,}0001}\approx 5\,901 .$$
+(Pour $n=1000$ on avait une largeur de $0{,}024$ : diviser la largeur par 2,4 coûte ×5,9 en effectif — la précision est en $1/\sqrt n$.)</div>
+
+<div class="xf" data-x="taille-n"></div>
+<div class="key"><div class="lbl">Ce qui fait varier la largeur d'un IC</div>
+Elle <b>augmente</b> avec le niveau de confiance et avec la dispersion ($\sigma$ ou $S$) ; elle <b>diminue</b> en $1/\sqrt n$. Élargir ⇒ plus sûr mais moins informatif.</div>
+</section>
+
+<!-- ===================================================== 5 -->
+<section class="chap">
+<h2><span class="num">5</span>Tests d'hypothèses</h2>
+<p class="lead">Un test est un <b>procès</b> : $H_0$ est « innocent » jusqu'à preuve du contraire. On ne <i>prouve</i> jamais $H_0$ ; on décide si les données la rendent trop improbable.</p>
+<p><i>Petite histoire : William Gosset (« Student ») introduit le test en 1908 chez Guinness pour comparer la qualité des bières Stout.</i></p>
+
+<h3>Les 6 étapes</h3>
+<ol>
+<li><b>$H_0$</b> : l'hypothèse testée (toujours avec une égalité, ex. $\mu=\mu_0$).</li>
+<li><b>$H_1$</b> : l'alternative, ce qu'on cherche à établir.</li>
+<li><b>Niveau $\alpha$</b> : probabilité de rejeter $H_0$ alors qu'elle est vraie.</li>
+<li><b>Statistique de test $T$</b> : compare les données à ce qu'on attend sous $H_0$ ; sa loi sous $H_0$ est connue.</li>
+<li><b>Région de rejet</b> $RR$ de probabilité $\alpha$ sous $H_0$ ; si $T\in RR$ on rejette $H_0$.</li>
+<li><b>Conclusion</b> rédigée en français (« au niveau 5 %, on rejette / on ne peut pas rejeter… »).</li>
+</ol>
+
+<h3>Les deux erreurs</h3>
+<div class="tw"><table>
+<tr><th>Décision \ Réalité</th><th class="c">$H_0$ vraie</th><th class="c">$H_0$ fausse</th></tr>
+<tr><td><b>Ne pas rejeter</b> $H_0$</td><td class="c">✔ correct</td><td class="c">✘ <b>erreur de type II</b> (prob. $\beta$)</td></tr>
+<tr><td><b>Rejeter</b> $H_0$</td><td class="c">✘ <b>erreur de type I</b> (prob. $\alpha$)</td><td class="c">✔ correct (prob. $1-\beta$ = <b>puissance</b>)</td></tr>
+</table></div>
+<figure class="fig"><div id="erreurs"></div><figcaption>Deux lois de $T$ : sous $H_0$ (bleu) et sous une alternative (orange). Le seuil fixe $\alpha$ (aire rouge). Descendre $\alpha$ fait monter $\beta$ : on ne peut pas tout réduire en même temps ; seul augmenter $n$ réduit les deux.</figcaption></figure>
+
+<h3>Choisir la statistique de test</h3>
+<div class="tw"><table>
+<tr><th>Situation</th><th>Statistique $T$</th><th>Loi sous $H_0$</th></tr>
+<tr><td>Moyenne, <b>gaussien</b>, $\sigma$ inconnu</td><td>$\sqrt n\,\dfrac{\bar X-\mu_0}{S}$</td><td>Student $T_{n-1}$ (exacte)</td></tr>
+<tr><td>Variance, gaussien</td><td>$\dfrac{(n-1)S^2}{\sigma_0^2}$</td><td>$\chi^2_{n-1}$</td></tr>
+<tr><td>Moyenne, <b>non gaussien, grand $n$</b></td><td>$\sqrt n\,\dfrac{\bar X-\mu_0}{S}$</td><td>$\approx\mathcal N(0,1)$</td></tr>
+<tr><td>Proportion, grand $n$</td><td>$\sqrt n\,\dfrac{\hat p-p_0}{\sqrt{\hat p(1-\hat p)}}$ (le cours met $\hat p$ ; on rencontre aussi $p_0$)</td><td>$\approx\mathcal N(0,1)$</td></tr>
+</table></div>
+
+<div class="xf" data-x="stat-t"></div>
+<div class="xf" data-x="stat-prop"></div>
+<h3>Région de rejet selon l'alternative</h3>
+<div class="tw"><table>
+<tr><th>Alternative $H_1$</th><th>Région de rejet</th><th>Seuil $z$ à chercher</th></tr>
+<tr><td>$\mu<\mu_0$ (unilatéral inférieur)</td><td>$T<-z$</td><td>$P(T\lt z)=1-\alpha$ (par symétrie)</td></tr>
+<tr><td>$\mu>\mu_0$ (unilatéral supérieur)</td><td>$T>z$</td><td>$P(T\lt z)=1-\alpha$</td></tr>
+<tr><td>$\mu\ne\mu_0$ (bilatéral)</td><td>$|T|>z$</td><td>$P(T\lt z)=1-\alpha/2$</td></tr>
+</table></div>
+
+<figure class="fig"><div id="pval"></div>
+<div class="ctl">
+<label>$T$ observée = <input id="pt" type="range" min="-4" max="4" step="0.05" value="1.9"> <output id="pto">1,90</output></label>
+<label>α = <select id="pa"><option value="0.10">10 %</option><option value="0.05" selected>5 %</option><option value="0.01">1 %</option></select></label>
+<button id="pb1" class="on">bilatéral</button><button id="pb2">unilatéral &gt;</button><button id="pb3">unilatéral &lt;</button></div>
+<div id="pres" style="text-align:center;font-size:15px;margin-top:6px"></div>
+<figcaption>Joue avec les curseurs : zone orange = région de rejet (aire α), zone violette = p-value (queue au-delà de la valeur observée). On rejette dès que la p-value passe sous α.</figcaption></figure>
+
+<h3>La p-value</h3>
+<div class="def"><div class="lbl">Définition</div>
+La <b>p-value</b> est la probabilité, <i>sous $H_0$</i>, d'obtenir une statistique <b>au moins aussi extrême</b> que celle observée. C'est aussi <b>le plus petit $\alpha$ pour lequel on rejetterait $H_0$</b>.
+<ul><li>p-value $<\alpha$ ⇒ on rejette $H_0$ ; p-value $>\alpha$ ⇒ on ne rejette pas.</li>
+<li>Bilatéral : p-value $=2\,P(T>|t_{obs}|)$ ; unilatéral sup. : $P(T>t_{obs})$.</li></ul></div>
+<div class="xf" data-x="pvalue"></div>
+<div class="warn"><div class="lbl">Ce que la p-value n'est PAS</div>
+Ce n'est pas « la probabilité que $H_0$ soit vraie ». Et « ne pas rejeter » ≠ « $H_0$ est vraie » : on manque simplement de preuves.</div>
+
+<h3>Trois exemples complets du cours</h3>
+<div class="ex"><div class="lbl">A — Moyenne, gaussien, $n=7$</div>
+$X=[113,121,121,135,126,123,115]$ ; $H_0:\mu=120$ vs $H_1:\mu\ne120$ ; $\alpha=1\,\%$. On trouve $\bar x=122$, $S=7{,}28$.<br>
+$T=\sqrt7\,\dfrac{122-120}{7{,}28}=0{,}73\sim T_6$. Bilatéral : $P(T\lt z)=0{,}995$ ⇒ $z=t_{6;0{,}995}=3{,}707$, $RR=\{|T|>3{,}707\}$. Comme $0{,}73<3{,}707$ : <b>on ne rejette pas $H_0$</b>.</div>
+<div class="ex"><div class="lbl">B — Moyenne, non gaussien, grand $n=167$</div>
+$\bar x=31{,}23$, $S=2{,}78$ ; $H_0:\mu=30$ vs $H_1:\mu>30$ ; $\alpha=5\,\%$. $T=\sqrt{167}\,\dfrac{31{,}23-30}{2{,}78}=5{,}72$ ; $z=1{,}645$ ⇒ $T\in RR$ : <b>on rejette $H_0$</b>.</div>
+<div class="ex"><div class="lbl">C — Proportion, $n=343$, $\hat p=0{,}45$</div>
+$H_0:p=0{,}5$ vs $H_1:p\ne0{,}5$ ; $\alpha=1\,\%$ ⇒ $z=2{,}575$. $T=\sqrt{343}\,\dfrac{0{,}45-0{,}5}{\sqrt{0{,}45\times0{,}55}}=-1{,}86$ (le cours arrondit à $-1{,}9$). $|T|<2{,}575$ ⇒ <b>on ne peut pas rejeter $H_0$</b>.<br>
+<b>p-value :</b> en lisant $\Phi(1{,}9)=0{,}9713$, on obtient $1-\alpha^*/2=0{,}9713$ ⇒ $\alpha^*=0{,}0574\approx5{,}7\,\%$ (avec $1{,}86$ : $\approx6{,}3\,\%$). On rejetterait à 10 % mais pas à 5 % ni 1 %.</div>
+
+<div class="key"><div class="lbl">Lien test ↔ intervalle de confiance</div>
+Un test bilatéral de niveau $\alpha$ rejette $\mu=\mu_0$ <b>si et seulement si</b> $\mu_0$ est hors de l'IC de niveau $1-\alpha$. Pratique pour vérifier un résultat.</div>
+
+<h3>Tester la normalité</h3>
+<p>Beaucoup de tests (Student, χ²…) supposent des données gaussiennes ; on le vérifie : $H_0$ « la variable suit une loi normale » contre $H_1$ « non ».</p>
+<ul>
+<li><b>Q-Q plot</b> : quantiles de l'échantillon vs quantiles théoriques de la normale. Points <b>alignés sur la diagonale</b> ⇒ normalité plausible ; courbure, points extrêmes très écartés ⇒ asymétrie ou queues lourdes (exemple typique : données exponentielles → courbe en « banane »).</li>
+<li><b>Tests</b> : Shapiro–Wilk (le plus utilisé), Kolmogorov–Smirnov, Anderson–Darling. Décision : <b>p-value $>0{,}05$</b> ⇒ on ne rejette pas la normalité ; p-value $<0{,}05$ ⇒ on s'en écarte.</li>
+</ul>
+<div class="def"><div class="lbl">Statistique de Shapiro–Wilk</div>
+$$W=\frac{\big(\sum_{i=1}^n a_i X_{(i)}\big)^2}{\sum_{i=1}^n (X_i-\bar X)^2}\qquad X_{(1)}\le\dots\le X_{(n)}\ \text{(valeurs ordonnées)},\ a_i\ \text{coefficients tabulés},\ \textstyle\sum a_i^2=1.$$
+$W\in(0,1]$ : <b>proche de 1 ⇒ proche d'une normale</b>. On compare $W$ à sa loi de référence pour obtenir la p-value.</div>
+<div class="xf" data-x="shapiro"></div>
+<div class="ex"><div class="lbl">Exemple du cours, $n=10$</div>
+$X=(12,11,13,10,12,14,11,9,13,10)$, $\bar x=11{,}5$, valeurs ordonnées $(9,10,10,11,11,12,12,13,13,14)$. Coefficients $a=(-0{,}5483,-0{,}3547,-0{,}2323,-0{,}1331,-0{,}0435,+0{,}0435,\dots,+0{,}5483)$. <br>
+Numérateur : $\sum a_ix_{(i)}\approx4{,}68$ ; dénominateur : $\sum(x_i-\bar x)^2=22{,}5$ ⇒ $W=\dfrac{4{,}68^2}{22{,}5}\approx0{,}973$, très proche de 1, p-value $>0{,}05$ ⇒ <b>on ne rejette pas</b> la normalité.</div>
+</section>
+
+<!-- ===================================================== 6 -->
+<section class="chap">
+<h2><span class="num">6</span>Les tables et Python (pour le DS et les TP)</h2>
+<h3>Lire les tables fournies</h3>
+<div class="tw"><table>
+<tr><th>Table</th><th>Contenu</th><th>Comment l'utiliser</th></tr>
+<tr><td>1</td><td>$\Phi(z)=P(Z\le z)$, $Z\sim\mathcal N(0,1)$</td><td>ligne = $z$ aux dixièmes, colonne = centièmes : $\Phi(1{,}96)=0{,}975$</td></tr>
+<tr><td>2</td><td>Quantiles de $\mathcal N(0,1)$</td><td>on lit $z$ à partir de la probabilité : $z_{0{,}975}=1{,}96$</td></tr>
+<tr><td>3</td><td>Quantiles du $\chi^2_\nu$ (colonnes 0,9 ; 0,95 ; 0,975 ; 0,99)</td><td>ligne = d.d.l. $\nu$ ; $\chi^2_{9;0{,}99}=21{,}666$</td></tr>
+<tr><td>4</td><td>Quantiles de Student $T_\nu$</td><td>ligne = d.d.l. ; $t_{9;0{,}975}=2{,}262$ ; $t_{9;0{,}99}=2{,}821$</td></tr>
+<tr><td>5–6</td><td>Quantiles de Fisher (90 % et 95 %)</td><td>pour les comparaisons de variances / ANOVA (suite du cours)</td></tr>
+</table></div>
+<div class="tip key"><div class="lbl">Rappels de symétrie</div>
+$\Phi(-z)=1-\Phi(z)$ et $t_{\nu;\,p}=-t_{\nu;\,1-p}$. Pour un IC/test bilatéral de niveau $1-\alpha$ on lit le quantile d'ordre $1-\alpha/2$ ; pour un unilatéral, d'ordre $1-\alpha$. <b>Table 3 :</b> elle ne donne que les quantiles hauts ; pour $\chi^2_{\nu;0{,}01}$ (bas) il faut une autre table (ex. $\chi^2_{9;0{,}01}=2{,}088$, donné dans l'énoncé).</div>
+
+<div class="tw"><table>
+<tr><th>niveau</th><th class="c">90 %</th><th class="c">95 %</th><th class="c">98 %</th><th class="c">99 %</th></tr>
+<tr><td>$z_{\alpha/2}$ (bilatéral)</td><td class="c">1,645</td><td class="c">1,960</td><td class="c">2,326</td><td class="c">2,576</td></tr>
+<tr><td>$t_{9;\,1-\alpha/2}$</td><td class="c">1,833</td><td class="c">2,262</td><td class="c">2,821</td><td class="c">3,250</td></tr>
+<tr><td>$t_{24;\,1-\alpha/2}$</td><td class="c">1,711</td><td class="c">2,064</td><td class="c">2,492</td><td class="c">2,797</td></tr>
+</table></div>
+
+<h3>Python en 20 lignes (TP)</h3>
+<pre><code>import numpy as np
+from scipy import stats
+
+x = np.array([1.86,1.68,1.58,1.69,1.55,1.47,1.84,1.89,1.76,1.67])
+n, xbar, s = len(x), x.mean(), x.std(ddof=1)          # ddof=1  =>  diviseur n-1
+
+# --- IC de la moyenne, variance inconnue (Student)
+lo, hi = stats.t.interval(0.98, df=n-1, loc=xbar, scale=s/np.sqrt(n))
+
+# --- test de Student : H0 : mu = 1.60
+t, p = stats.ttest_1samp(x, popmean=1.60)               # bilatéral par défaut
+
+# --- normalité
+W, p_sw = stats.shapiro(x)                               # W proche de 1 et p>0.05 => OK
+stats.probplot(x, dist="norm", plot=__import__("matplotlib.pyplot").pyplot)   # Q-Q plot
+
+# --- ajustement par maximum de vraisemblance
+mu_hat, sigma_hat = stats.norm.fit(x)                    # sigma_hat = écart-type avec 1/n
+a, loc, scale = stats.gamma.fit(x, floc=0)               # gamma : EMV numérique
+
+# --- biais d'un estimateur par simulation (TP "mise en pratique")
+rng = np.random.default_rng(0); n = 10
+S2 = [rng.normal(0, 1, n) for _ in range(20000)]
+print(np.mean([v.var(ddof=0) for v in S2]),              # ≈ (n-1)/n = 0.9   -> biaisé
+      np.mean([v.var(ddof=1) for v in S2]))              # ≈ 1.0             -> sans biais</code></pre>
+<div class="warn"><div class="lbl">Piège classique en Python</div><code>np.var</code> / <code>np.std</code> divisent par $n$ par défaut (<code>ddof=0</code>). Pour $S_{n-1}$ il faut <code>ddof=1</code>. Idem pour <code>stats.norm.fit</code> : il renvoie l'écart-type EMV (diviseur $n$).</div>
+</section>
+
+<!-- ===================================================== 7 -->
+<!--AN:fiche04:START-->
+<section class="chap" id="fiche04">
+<h2><span class="num">6b</span>Fiche méthode : choisir et dérouler (intervalles, tailles, tests, ANOVA)</h2>
+<p class="lead">Cette fiche est le « mode d'emploi » des chapitres 4 et 5 : face à un énoncé, <b>quel outil</b> choisir et <b>dans quel ordre</b> dérouler les calculs. Elle ajoute aussi ce que les supports ne couvraient pas : <b>la taille d'échantillon à viser, la méthode capture-recapture, le test sur une variance, le test apparié et l'ANOVA</b>. Chaque exemple chiffré a été recalculé.</p>
+
+<h3 id="sec-f04-arbre">L'arbre de décision global</h3>
+<div class="tw"><table>
+<tr><th>Que demande l'énoncé ?</th><th>Outil</th><th>Où dans ce cours</th></tr>
+<tr><td>« Donner une fourchette pour un paramètre »</td><td><b>Intervalle de confiance</b> (moyenne, variance, proportion)</td><td>chapitre 4, puis ci-dessous</td></tr>
+<tr><td>« Combien d'individus faut-il pour atteindre une précision / une conclusion ? »</td><td><b>Taille d'échantillon</b></td><td>ci-dessous</td></tr>
+<tr><td>« Peut-on affirmer que… ? », « y a-t-il une différence ? »</td><td><b>Test d'hypothèse</b></td><td>chapitre 5, puis ci-dessous</td></tr>
+<tr><td>« Comparer <b>trois groupes ou plus</b> »</td><td><b>ANOVA</b></td><td>ci-dessous</td></tr>
+<tr><td>« Estimer la taille d'une population » (poissons marqués…)</td><td><b>Capture-recapture</b></td><td>ci-dessous</td></tr>
+</table></div>
+
+<h3 id="sec-f04-ic">Intervalles de confiance : quelle loi ?</h3>
+<div class="tw"><table>
+<tr><th>Paramètre</th><th>Condition</th><th>Intervalle à $1-\alpha$</th><th>Loi / quantile</th></tr>
+<tr><td>moyenne $\mu$</td><td>$\sigma^2$ <b>connue</b></td><td>$\bar x\pm z_{\alpha/2}\dfrac{\sigma}{\sqrt n}$</td><td>$\mathcal N(0,1)$ ; $z_{\alpha/2}$</td></tr>
+<tr><td>moyenne $\mu$</td><td>$\sigma^2$ <b>inconnue</b></td><td>$\bar x\pm t_{\alpha/2,\,n-1}\dfrac{s}{\sqrt n}$</td><td>Student à $n-1$ ddl</td></tr>
+<tr><td>variance $\sigma^2$</td><td>échantillon normal</td><td>$\Bigl[\dfrac{(n-1)s^2}{c_{\text{haut}}}\ ;\ \dfrac{(n-1)s^2}{c_{\text{bas}}}\Bigr]$</td><td>$\chi^2$ à $n-1$ ddl (<b>asymétrique</b> : deux quantiles différents)</td></tr>
+<tr><td>proportion $p$</td><td>$n\ge30$, $n\hat p\ge5$, $n(1-\hat p)\ge5$</td><td>$\hat p\pm z_{\alpha/2}\sqrt{\dfrac{\hat p(1-\hat p)}n}$</td><td>$\mathcal N(0,1)$ (approximation)</td></tr>
+</table></div>
+<p>La <b>marge d'erreur</b> est la demi-largeur $E$ : $E=z_{\alpha/2}\frac\sigma{\sqrt n}$, $t_{\alpha/2}\frac s{\sqrt n}$ ou $z_{\alpha/2}\sqrt{\hat p(1-\hat p)/n}$. L'intervalle est $[\text{estimation}-E\ ;\ \text{estimation}+E]$ (pas pour la variance, qui n'est pas symétrique).</p>
+<div class="warn"><div class="lbl">Notation des quantiles du $\chi^2$ : le piège</div>
+Les tables donnent $\chi^2_{\alpha,\nu}$ avec $\alpha$ l'<b>aire à droite</b>. Pour $15$ ddl et $95\,\%$ : $c_{\text{haut}}=\chi^2_{0{,}025;15}=27{,}49$ (aire $2{,}5\,\%$ à droite) et $c_{\text{bas}}=\chi^2_{0{,}975;15}=6{,}26$. La <b>grande</b> valeur va au dénominateur de la borne <b>inférieure</b>. Certains sujets notent la même chose avec les quantiles « à gauche » $\chi^2_{1-\alpha/2}$ et $\chi^2_{\alpha/2}$ ; vérifie toujours avec les valeurs numériques (la borne inférieure doit être plus petite que la borne supérieure).</div>
+<div class="box ex"><div class="lbl">Exemples chiffrés (airbags, $n=10$, $\bar x=30$, $\alpha=5\,\%$)</div>
+<ul style="margin:0">
+<li>$\sigma^2=4$ connue : $E=1{,}96\times\frac2{\sqrt{10}}=1{,}24$ ; IC $=[28{,}76\ ;\ 31{,}24]$.</li>
+<li>$\sigma$ inconnue, $s^2=3{,}78$ ($s=1{,}94$) : $t_{0{,}025;9}=2{,}262$, $E=2{,}262\times\frac{1{,}94}{\sqrt{10}}=1{,}39$ ; IC $=[28{,}61\ ;\ 31{,}39]$ <b>plus large</b> (on paie l'incertitude sur $\sigma$).</li>
+<li>Variance : $\bigl[\frac{9\times3{,}78}{19{,}02}\ ;\ \frac{9\times3{,}78}{2{,}70}\bigr]=[1{,}79\ ;\ 12{,}60]$.</li>
+<li>Proportion (sondage $n=100$, $k=52$) : $\hat p=0{,}52$, $E=1{,}96\sqrt{\frac{0{,}52\times0{,}48}{100}}=0{,}098$ ; IC $\approx[42\,\%\ ;\ 62\,\%]$ contient $50\,\%$ : pas de victoire certaine.</li></ul></div>
+
+<h3 id="sec-f04-taille">Quelle taille d'échantillon ?</h3>
+<div class="tw"><table>
+<tr><th>Objectif</th><th>Formule</th></tr>
+<tr><td>marge $E$ imposée, moyenne, $\sigma$ connu</td><td>$n\ge\Bigl(\dfrac{z_{\alpha/2}\,\sigma}{E}\Bigr)^2$</td></tr>
+<tr><td>marge $E$ imposée, moyenne, $\sigma$ inconnu</td><td>$n\ge\Bigl(\dfrac{t_{\alpha/2}\,s}{E}\Bigr)^2$ (avec $s$ et le quantile de Student d'un premier échantillon, ou $z$ si $n$ grand)</td></tr>
+<tr><td>marge $E$ imposée, proportion</td><td>$n\ge\Bigl(\dfrac{z_{\alpha/2}}{E}\Bigr)^2\hat p(1-\hat p)$ ; si $\hat p$ est inconnu on prend $\hat p=0{,}5$ (pire cas)</td></tr>
+<tr><td>borne inférieure au-dessus d'un seuil $S$ (« victoire »)</td><td>$\hat p-E>S$, donc $n>\Bigl(\dfrac{z_{\alpha/2}\sqrt{\hat p(1-\hat p)}}{\hat p-S}\Bigr)^2$</td></tr>
+</table></div>
+<div class="box key"><div class="lbl">Deux règles à connaître</div>
+<ul style="margin:0"><li><b>Toujours arrondir $n$ au supérieur.</b></li><li>La marge est proportionnelle à $1/\sqrt n$ : pour <b>diviser $E$ par $k$</b>, il faut <b>multiplier $n$ par $k^2$</b> (diviser par 2 : $n\times4$).</li></ul></div>
+<div class="box ex"><div class="lbl">Exemples chiffrés</div>
+<ul style="margin:0">
+<li><b>Porosité</b> ($s=2$, $E=0{,}5$, $t_{0{,}025;9}=2{,}262$) : $n=\bigl(\frac{2{,}262\times2}{0{,}5}\bigr)^2=9{,}048^2=81{,}9$, donc <b>$n=82$</b>.</li>
+<li><b>Sondage « victoire »</b> ($\hat p=0{,}52$, $S=0{,}50$) : $n>\bigl(\frac{1{,}96\sqrt{0{,}52\times0{,}48}}{0{,}02}\bigr)^2=48{,}96^2\approx2397{,}2$, donc <b>$n=2398$</b>.</li>
+<li><b>Pharma</b> : $n=1000$, $E=0{,}03$. Pour $E'=0{,}015$ (moitié) : $n'=4\times1000=4000$, soit $3000$ patients de plus.</li></ul></div>
+
+<h3 id="sec-f04-capture">Capture-recapture : estimer une population</h3>
+<p>On marque $M$ individus, on les relâche, puis on en capture $n$ dont $k$ marqués. La proportion de marqués dans l'échantillon estime la proportion dans la population : $\hat p=\frac kn\approx\frac MN$, donc $N\approx\frac M{\hat p}$. Pour un <b>intervalle</b> : on calcule d'abord l'IC de $p$, puis on <b>inverse</b> :
+$$IC(p)=[p_{\inf};p_{\sup}]\ \Longrightarrow\ IC(N)=\Bigl[\frac M{p_{\sup}}\ ;\ \frac M{p_{\inf}}\Bigr].$$</p>
+<div class="box ex"><div class="lbl">Exemple (poissons)</div>
+$M=200$, $n=500$, $k=220$ : $\hat p=0{,}44$, $E=1{,}96\sqrt{\frac{0{,}44\times0{,}56}{500}}=0{,}0435$, $IC(p)=[0{,}396\ ;\ 0{,}484]$, donc $IC(N)=\bigl[\frac{200}{0{,}484}\ ;\ \frac{200}{0{,}396}\bigr]\approx[414\ ;\ 505]$ poissons. <b>Les bornes sont inversées</b> : $p_{\sup}$ donne $N_{\inf}$ (en arrondissant $413{,}6$ à $414$).</div>
+
+<h3 id="sec-f04-tests">Tests d'hypothèses : le tableau qui résume tout</h3>
+<p>Les cinq étapes : (1) poser $H_0$ et $H_1$ ; (2) fixer $\alpha$ ; (3) calculer la statistique $T_{\text{obs}}$ ; (4) région de rejet <b>ou</b> p-value ; (5) conclure (« on rejette $H_0$ » ou « on ne rejette pas $H_0$ »).</p>
+<div class="tw"><table>
+<tr><th>Situation</th><th>Statistique $T$</th><th>Loi sous $H_0$</th></tr>
+<tr><td>moyenne, $\sigma$ connu</td><td>$\dfrac{\bar x-\mu_0}{\sigma/\sqrt n}$</td><td>$\mathcal N(0,1)$</td></tr>
+<tr><td>moyenne, $\sigma$ inconnu</td><td>$\dfrac{\bar x-\mu_0}{s/\sqrt n}$</td><td>Student $t_{n-1}$</td></tr>
+<tr><td><b>données appariées</b> ($D_i=X_i-Y_i$)</td><td>$\dfrac{\bar D}{s_D/\sqrt n}$</td><td>$t_{n-1}$</td></tr>
+<tr><td>proportion</td><td>$\dfrac{\hat p-p_0}{\sqrt{p_0(1-p_0)/n}}$</td><td>$\mathcal N(0,1)$</td></tr>
+<tr><td>variance</td><td>$\dfrac{(n-1)s^2}{\sigma_0^2}$</td><td>$\chi^2_{n-1}$</td></tr>
+</table></div>
+<div class="tw"><table>
+<tr><th>Question posée</th><th>$H_0$</th><th>$H_1$</th><th>Test</th><th>On rejette $H_0$ si</th></tr>
+<tr><td>« Y a-t-il une différence ? »</td><td>$\theta=\theta_0$</td><td>$\theta\ne\theta_0$</td><td>bilatéral</td><td>$|T|>c$ avec $c=z_{\alpha/2}$ ou $t_{\alpha/2}$</td></tr>
+<tr><td>« Est-ce supérieur à… ? »</td><td>$\theta\le\theta_0$</td><td>$\theta>\theta_0$</td><td>unilatéral droit</td><td>$T>c$ avec $c=z_\alpha$ ou $t_\alpha$</td></tr>
+<tr><td>« Est-ce inférieur à… ? »</td><td>$\theta\ge\theta_0$</td><td>$\theta<\theta_0$</td><td>unilatéral gauche</td><td>$T<-c$</td></tr>
+</table></div>
+<p><b>La p-value</b> est la probabilité, sous $H_0$, d'obtenir une statistique au moins aussi extrême que celle observée : unilatérale droite $P(T>T_{\text{obs}})$, gauche $P(T\lt T_{\text{obs}})$, bilatérale $2\,P(T>|T_{\text{obs}}|)$. On rejette $H_0$ si <b>p-value $<\alpha$</b>. Lecture : $<0{,}01$ preuve très forte, $<0{,}05$ forte, $<0{,}10$ faible, $\ge0{,}10$ aucune preuve contre $H_0$.</p>
+<div class="box ex"><div class="lbl">Exemples chiffrés (refaits)</div>
+<ul style="margin:0">
+<li><b>Test apparié</b> (raisin : 10 parcelles, variétés A et B). $D=\{2,2,-4,2,3,6,-2,5,-6,6\}$, $\bar D=1{,}4$, $s_D=4{,}14$ : $T=\frac{1{,}4}{4{,}14/\sqrt{10}}=1{,}07$. Seuil bilatéral $t_{0{,}025;9}=2{,}262$ : $|1{,}07|<2{,}262$, on ne rejette pas $H_0$ : pas de différence significative.</li>
+<li><b>Proportion, test unilatéral</b> (vignoble : $n=1000$, $515$ malades, $p>0{,}50$ ? $\alpha=1\,\%$). $T=\frac{0{,}515-0{,}50}{\sqrt{0{,}5\times0{,}5/1000}}=\frac{0{,}015}{0{,}0158}=0{,}949\lt z_{0{,}01}=2{,}33$ : on ne rejette pas $H_0$. p-value $=1-\Phi(0{,}949)\approx0{,}171>0{,}01$ ✓.</li>
+<li><b>Variance</b> (cire : $n=75$, $s^2=0{,}315$, $H_1:\sigma^2>0{,}7069$). $T=\frac{74\times0{,}315}{0{,}7069}=32{,}98$ ; seuil $\chi^2$ unilatéral droit à $5\,\%$ avec $74$ ddl : $95{,}08$. $32{,}98<95{,}08$ : on ne rejette pas $H_0$.</li></ul></div>
+
+<h3 id="sec-f04-anova">ANOVA : comparer trois groupes ou plus</h3>
+<p><b>Pourquoi ne pas faire plein de tests $t$ deux à deux ?</b> Chaque test comporte un risque d'erreur de 5 % ; en les enchaînant, le risque global grimpe. L'ANOVA fait <b>un seul test</b> pour toutes les moyennes à la fois.</p>
+<div class="box def"><div class="lbl">ANOVA à un facteur</div>
+$k$ groupes, $n_i$ observations dans le groupe $i$, $N=\sum n_i$, $\bar x_i$ la moyenne du groupe, $\bar x$ la moyenne générale. $H_0:\mu_1=\dots=\mu_k$ ; $H_1$ : au moins deux moyennes diffèrent. L'idée est de décomposer la variabilité totale :
+$$SS_{\text{tot}}=SS_{\text{inter}}+SS_{\text{intra}},\qquad SS_{\text{inter}}=\sum_in_i(\bar x_i-\bar x)^2,\quad SS_{\text{intra}}=\sum_i\sum_j(x_{ij}-\bar x_i)^2 .$$
+Degrés de liberté : $k-1$ entre groupes, $N-k$ dans les groupes, $N-1$ au total. Carrés moyens $MS=SS/\mathrm{df}$ et
+$$F=\frac{MS_{\text{inter}}}{MS_{\text{intra}}}=\frac{\text{variabilité ENTRE groupes}}{\text{variabilité DANS les groupes}}\ \sim\ F_{k-1,\,N-k}\ \text{ sous }H_0 .$$
+On rejette $H_0$ si $F>F_{1-\alpha;\,k-1,\,N-k}$ (valeur lue dans la table de Fisher).</div>
+<div class="xf" data-x="anova-f"></div>
+<div class="tw"><table>
+<tr><th>Source</th><th>SS</th><th>df</th><th>MS</th><th>F</th></tr>
+<tr><td>Inter-groupes</td><td>$SS_{\text{inter}}$</td><td>$k-1$</td><td>$MS_{\text{inter}}$</td><td>$MS_{\text{inter}}/MS_{\text{intra}}$</td></tr>
+<tr><td>Intra-groupes</td><td>$SS_{\text{intra}}$</td><td>$N-k$</td><td>$MS_{\text{intra}}$</td><td></td></tr>
+<tr><td>Total</td><td>$SS_{\text{tot}}$</td><td>$N-1$</td><td></td><td></td></tr>
+</table></div>
+<div class="box ex"><div class="lbl">Exemple (café : 3 groupes de 8 personnes)</div>
+Moyennes $2{,}5$ ; $8{,}0$ ; $5{,}5$ ; moyenne générale $5{,}33$. $SS_{\text{inter}}=8(2{,}5-5{,}33)^2+8(8-5{,}33)^2+8(5{,}5-5{,}33)^2=121{,}3$ ; $SS_{\text{intra}}=36$. $F=\frac{121{,}3/2}{36/21}=\frac{60{,}65}{1{,}71}=35{,}5$ contre $F_{0{,}95}(2,21)=3{,}47$ : on rejette $H_0$, la différence est significative.</div>
+<h4>ANOVA à deux facteurs</h4>
+<p>Deux facteurs $A$ (a niveaux) et $B$ (b niveaux), $n$ observations par cellule : $SS_{\text{tot}}=SS_A+SS_B+SS_{AB}+SS_{\text{err}}$ ($AB$ : l'<b>interaction</b>, l'effet de $A$ dépend-il du niveau de $B$ ?). Degrés de liberté : $a-1$, $b-1$, $(a-1)(b-1)$ et $ab(n-1)$. On forme trois statistiques $F_A=MS_A/MS_{\text{err}}$, $F_B$, $F_{AB}$, comparées à leur seuil.</p>
+<div class="box ex"><div class="lbl">Exemple (traitement A/B × genre H/F, 5 observations par cellule)</div>
+<div class="tw"><table>
+<tr><th>Source</th><th>SS</th><th>df</th><th>MS</th><th>F</th><th>$F_{\text{crit}}$ (5 %)</th></tr>
+<tr><td>Traitement</td><td>5,0</td><td>1</td><td>5,00</td><td>1,04</td><td>4,49</td></tr>
+<tr><td>Genre</td><td>0,8</td><td>1</td><td>0,80</td><td>0,17</td><td>4,49</td></tr>
+<tr><td>Interaction</td><td>1,8</td><td>1</td><td>1,80</td><td>0,37</td><td>4,49</td></tr>
+<tr><td>Erreur</td><td>77,2</td><td>16</td><td>4,83</td><td></td><td></td></tr>
+<tr><td>Total</td><td>84,8</td><td>19</td><td></td><td></td><td></td></tr>
+</table></div>
+Tous les $F$ sont sous le seuil : aucun effet significatif.</div>
+<div class="warn"><div class="lbl">Après une ANOVA significative</div>L'ANOVA dit <i>qu'au moins deux groupes diffèrent</i>, pas <i>lesquels</i>. Pour les identifier : tests de comparaisons multiples (Tukey, Bonferroni). Et ne dis jamais « l'ANOVA prouve que la méthode B est la meilleure » : elle prouve seulement que les moyennes ne sont pas toutes égales.</div>
+
+<h3 id="sec-f04-checklist">Checklist avant de conclure, et erreurs à éviter</h3>
+<ul>
+<li><b>Intervalle</b> : identifier le paramètre ; $\sigma$ connu ou inconnu ? choisir la loi ($z$, $t$, $\chi^2$) ; calculer la marge $E$ ; écrire $[\bar x-E;\bar x+E]$.</li>
+<li><b>Test</b> : écrire $H_0$ et $H_1$ ; unilatéral ou bilatéral ? calculer $T_{\text{obs}}$ ; comparer au seuil ou calculer la p-value ; conclure en français.</li>
+<li><b>ANOVA</b> : moyennes de groupe et générale ; $SS_{\text{inter}}$, $SS_{\text{intra}}$ ; $MS$ et $F$ ; comparer à $F_{\text{crit}}$.</li>
+</ul>
+<div class="box warn"><div class="lbl">Les erreurs classiques</div>
+<ul style="margin:0">
+<li>Confondre $\sigma$ (connu) et $s$ (estimé) : on prend alors la mauvaise loi.</li>
+<li>Oublier de <b>diviser $\alpha$ par 2</b> dans un test bilatéral (ou d'un IC).</li>
+<li>Mettre $\hat p$ au lieu de $p_0$ au dénominateur du test de proportion (mais bien $\hat p$ dans l'IC).</li>
+<li>Écrire « on accepte $H_0$ » : on dit « on ne rejette pas $H_0$ » (absence de preuve, pas preuve d'absence).</li>
+<li>Arrondir $n$ à l'inférieur ; oublier d'inverser les bornes en capture-recapture ; prendre le mauvais quantile du $\chi^2$.</li></ul></div>
+</section>
+
+<!--AN:fiche04:END-->
+
+<section class="chap" data-part="td">
+<h2><span class="num">7</span>Exercices type DST (avec corrections)</h2>
+<p>Essaie d'abord sur papier, puis déplie la correction.</p>
+
+<div class="ds"><div class="lbl">Exercice 1 — Estimateurs de la moyenne</div>
+$X_1,X_2,X_3$ i.i.d. d'espérance $\mu$ et de variance $\sigma^2$. On considère $T_a=\dfrac{X_1+X_2+X_3}{3}$ et $T_b=\dfrac{X_1+2X_2+3X_3}{6}$ et $T_c=\dfrac{X_1+X_2}{2}+1$. Étudier biais, variance, EQM ; conclure.
+<details class="sol"><summary>Correction</summary><div>
+$E(T_a)=\mu$, $E(T_b)=\frac{1+2+3}{6}\mu=\mu$ (sans biais), $E(T_c)=\mu+1$ (biais $+1$).<br>
+$\mathrm{Var}(T_a)=\frac{3\sigma^2}{9}=\frac{\sigma^2}{3}\approx0{,}333\sigma^2$ ; $\mathrm{Var}(T_b)=\frac{(1+4+9)\sigma^2}{36}=\frac{7\sigma^2}{18}\approx0{,}389\sigma^2$ ; $\mathrm{Var}(T_c)=\frac{2\sigma^2}{4}=\frac{\sigma^2}{2}$.<br>
+EQM : $R(T_a)=\sigma^2/3$ ; $R(T_b)=7\sigma^2/18$ ; $R(T_c)=\sigma^2/2+1$.<br>
+Conclusion : $T_a=\bar X_3$ est le meilleur (sans biais, variance minimale). Un estimateur linéaire sans biais $\sum w_iX_i$ ($\sum w_i=1$) a pour variance $\sigma^2\sum w_i^2$, minimale pour des poids égaux.</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 2 — Moments &amp; EMV : loi exponentielle</div>
+Mesures de durée de vie : $2{,}1;\ 0{,}8;\ 1{,}5;\ 3{,}0;\ 0{,}6$ (modèle $\mathrm{Exp}(\lambda)$, $f(x)=\lambda e^{-\lambda x}$). Estimer $\lambda$ par les deux méthodes.
+<details class="sol"><summary>Correction</summary><div>
+<b>Moments :</b> $E(X)=1/\lambda=\bar X$ ⇒ $\hat\lambda=1/\bar X$. <b>EMV :</b> $\ell=n\ln\lambda-\lambda\sum x_i$ ; $\ell'=n/\lambda-\sum x_i=0$ ; $\ell''=-n/\lambda^2<0$ (maximum) ⇒ $\hat\lambda=n/\sum x_i=1/\bar X$.<br>
+Ici $\sum x_i=8{,}0$, $n=5$ : $\bar x=1{,}6$ et $\hat\lambda=5/8=0{,}625$.</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 3 — Loi uniforme $\mathcal U(0,\theta)$ : moments vs EMV</div>
+Estimer $\theta$ par la méthode des moments puis par EMV, puis comparer biais et EQM. (On admet $E(\max)=\frac n{n+1}\theta$, $\mathrm{Var}(\max)=\frac{n\theta^2}{(n+1)^2(n+2)}$.)
+<details class="sol"><summary>Correction</summary><div>
+<b>Moments :</b> $E(X)=\theta/2$ ⇒ $\hat\theta_M=2\bar X$, sans biais, $\mathrm{Var}=4\cdot\frac{\theta^2}{12n}=\frac{\theta^2}{3n}$ = EQM.<br>
+<b>EMV :</b> $L=\theta^{-n}\mathbf 1_{\theta\ge\max X_i}$ décroissante ⇒ $\hat\theta_{MV}=\max X_i$. Biais $=-\frac\theta{n+1}$ (sous-estime). EQM $=\mathrm{Var}+b^2=\frac{2\theta^2}{(n+1)(n+2)}$.<br>
+Pour $n=10$ : EQM(max) $=0{,}015\theta^2$ vs EQM($2\bar X$) $=0{,}033\theta^2$. L'EMV, biaisé, est <b>plus précis</b>. (On peut le débiaiser : $\frac{n+1}n\max X_i$.)</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 4 — IC d'une moyenne (variance inconnue)</div>
+16 mesures gaussiennes : $\bar x=52{,}3$, $S_{n-1}=4{,}8$. IC à 95 % pour $\mu$ ? Quelle taille pour obtenir une demi-largeur $\le 1$ (estimation grossière avec $z$) ?
+<details class="sol"><summary>Correction</summary><div>
+$t_{15;0{,}975}=2{,}131$ ; demi-largeur $=2{,}131\times\frac{4{,}8}{4}=2{,}557$ ⇒ $\mu\in[49{,}74\,;\,54{,}86]$.<br>
+Pour une demi-largeur $\le1$ : $1{,}96\,\frac{4{,}8}{\sqrt n}\le1\Rightarrow\sqrt n\ge9{,}41\Rightarrow n\ge 89$ (en réalité un peu plus car $t>z$ ; on affine avec $t_{88}\approx1{,}987$ : $n\ge91$).</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 5 — IC d'une proportion + taille d'échantillon</div>
+Sondage : $n=400$, 232 réponses favorables. (a) IC à 95 % pour $p$. (b) Quel $n$ pour une marge d'erreur de $\pm2$ points (95 %) (b1) en réutilisant $\hat p$, (b2) sans aucune information sur $p$ ?
+<details class="sol"><summary>Correction</summary><div>
+(a) $\hat p=0{,}58$ ; $1{,}96\sqrt{\frac{0{,}58\times0{,}42}{400}}=0{,}048$ ⇒ $p\in[0{,}532\,;\,0{,}628]$.<br>
+(b1) $n\ge\dfrac{z^2\hat p(1-\hat p)}{m^2}=\dfrac{3{,}8416\times0{,}2436}{0{,}0004}\approx2\,340$.<br>
+(b2) $\hat p(1-\hat p)\le\frac14$ (maximum en $p=\frac12$) ⇒ $n\ge\dfrac{3{,}8416\times0{,}25}{0{,}0004}=2\,401$ : valeur « de sécurité ».</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 6 — Test de moyenne (gaussien, $\sigma$ inconnu)</div>
+Une machine doit remplir des sachets de 500 g. Sur 25 sachets : $\bar x=497{,}2$, $S=6{,}5$. Au niveau 5 %, la machine est-elle déréglée ? Et si l'on soupçonne qu'elle remplit <i>trop peu</i> ?
+<details class="sol"><summary>Correction</summary><div>
+$H_0:\mu=500$ ; $T=\sqrt{25}\,\dfrac{497{,}2-500}{6{,}5}=-2{,}15\sim T_{24}$ sous $H_0$.<br>
+<b>Bilatéral</b> ($H_1:\mu\ne500$) : $t_{24;0{,}975}=2{,}064$, $RR=\{|T|>2{,}064\}$ ; $|-2{,}15|>2{,}064$ ⇒ <b>on rejette $H_0$</b> (p-value $\approx0{,}042$).<br>
+<b>Unilatéral</b> ($H_1:\mu<500$) : $RR=\{T<-t_{24;0{,}95}\}=\{T<-1{,}711\}$ ; $-2{,}15<-1{,}711$ ⇒ on rejette aussi (p-value $\approx0{,}021$).<br>
+Vérification par l'IC à 95 % : $497{,}2\pm2{,}064\times1{,}3=[494{,}5\,;\,499{,}9]\not\ni500$ ✔.</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 7 — Test de proportion et p-value</div>
+Sur 200 clients, 118 préfèrent le produit A. Peut-on affirmer, à 5 %, que plus de la moitié préfèrent A ? Donner la p-value.
+<details class="sol"><summary>Correction</summary><div>
+$\hat p=0{,}59$ ; $H_0:p=0{,}5$, $H_1:p>0{,}5$. $T=\sqrt{200}\,\dfrac{0{,}59-0{,}5}{\sqrt{0{,}59\times0{,}41}}=2{,}59$ (avec $p_0$ au dénominateur : $2{,}55$). Seuil unilatéral $z_{0{,}95}=1{,}645$ ⇒ $T\in RR$ : <b>on rejette $H_0$</b>.<br>
+p-value $=P(Z>2{,}55)=1-\Phi(2{,}55)=1-0{,}9946\approx0{,}005$ : très petite, la conclusion tient même à 1 %.</div></details></div>
+
+<div class="ds"><div class="lbl">Exercice 8 — Interprétation</div>
+(a) Shapiro–Wilk donne $W=0{,}81$, p-value $=0{,}003$. Que conclure et quelle conséquence pour un test de Student ? (b) Un IC à 95 % pour une moyenne est $[3{,}1\,;\,4{,}9]$ : que peut-on dire d'un test de $H_0:\mu=5$ à 5 % ? de $H_0:\mu=4$ ?
+<details class="sol"><summary>Correction</summary><div>
+(a) p-value $<0{,}05$ ⇒ on rejette la normalité. Le test de Student n'est plus justifié pour un petit échantillon (il reste acceptable pour un grand $n$ grâce au théorème central limite ; sinon on transforme les données ou on utilise un test non paramétrique).<br>
+(b) $5\notin[3{,}1;4{,}9]$ ⇒ on rejette $\mu=5$ au niveau 5 % ; $4\in$ IC ⇒ on ne rejette pas $\mu=4$.</div></details></div>
+</section>
+
+<!-- ===================================================== 8 -->
+<!--AN:an04:START-->
+<section class="chap" id="annales04" data-part="annales">
+<h2><span class="num">7b</span>Annales : le DST blanc de statistiques (avec correction détaillée)</h2>
+<p class="lead">Un sujet de 2 h (une feuille A4 manuscrite et une calculatrice autorisées) en quatre exercices : intervalles de confiance (6 points), test sur une proportion (5), test sur données appariées (5), ANOVA à un facteur (4). Les résultats numériques sont à arrondir à 2 décimales. Les tables nécessaires sont reprises ci-dessous. <b>Fais le sujet seul, avec ta calculatrice, puis compare avec la correction.</b> Les outils sont dans les chapitres 4, 5 et la fiche méthode (6b).</p>
+<div class="box plain"><div class="lbl">Rappel des quantiles fournis</div>
+<div class="tw"><table>
+<tr><th>Loi normale</th><th class="c">90 %</th><th class="c">95 %</th><th class="c">99 %</th></tr>
+<tr><td>$z_{\alpha/2}$ (bilatéral)</td><td class="c">1,645</td><td class="c">1,96</td><td class="c">2,576</td></tr>
+</table></div>
+<div class="tw"><table>
+<tr><th>Student $\nu$ (ddl)</th><th class="c">5</th><th class="c">7</th><th class="c">9</th><th class="c">10</th><th class="c">15</th><th class="c">20</th><th class="c">30</th></tr>
+<tr><td>$t_{0{,}025;\nu}$ (95 %)</td><td class="c">2,571</td><td class="c">2,365</td><td class="c">2,262</td><td class="c">2,228</td><td class="c">2,131</td><td class="c">2,086</td><td class="c">2,042</td></tr>
+<tr><td>$t_{0{,}005;\nu}$ (99 %)</td><td class="c">4,032</td><td class="c">3,499</td><td class="c">3,250</td><td class="c">3,169</td><td class="c">2,947</td><td class="c">2,845</td><td class="c">2,750</td></tr>
+</table></div>
+<div class="tw"><table>
+<tr><th>$\chi^2$, $\nu$ ddl</th><th class="c">5</th><th class="c">9</th><th class="c">10</th><th class="c">15</th><th class="c">20</th></tr>
+<tr><td>$\chi^2_{0{,}025;\nu}$ (aire 2,5 % à droite)</td><td class="c">12,83</td><td class="c">19,02</td><td class="c">20,48</td><td class="c">27,49</td><td class="c">34,17</td></tr>
+<tr><td>$\chi^2_{0{,}975;\nu}$ (aire 97,5 % à droite)</td><td class="c">0,83</td><td class="c">2,70</td><td class="c">3,25</td><td class="c">6,26</td><td class="c">9,59</td></tr>
+</table></div>
+<div class="tw"><table>
+<tr><th>Fisher $F_{0{,}95}(\mathrm{df}_1,\mathrm{df}_2)$</th><th class="c">$\mathrm{df}_2=10$</th><th class="c">15</th><th class="c">20</th><th class="c">30</th></tr>
+<tr><td>$\mathrm{df}_1=1$</td><td class="c">4,96</td><td class="c">4,54</td><td class="c">4,35</td><td class="c">4,17</td></tr>
+<tr><td>$\mathrm{df}_1=2$</td><td class="c">4,10</td><td class="c">3,68</td><td class="c">3,49</td><td class="c">3,32</td></tr>
+<tr><td>$\mathrm{df}_1=3$</td><td class="c">3,71</td><td class="c">3,29</td><td class="c">3,10</td><td class="c">2,92</td></tr>
+<tr><td>$\mathrm{df}_1=4$</td><td class="c">3,48</td><td class="c">3,06</td><td class="c">2,87</td><td class="c">2,69</td></tr>
+</table></div></div>
+
+<div class="box ds"><div class="lbl">Exercice 1 — Contrôle qualité en production (6 points)</div>
+La résistance (en ohms) de 16 composants, supposée normale : $102,\ 98,\ 100,\ 104,\ 99,\ 101,\ 103,\ 97,\ 100,\ 102,\ 98,\ 101,\ 99,\ 100,\ 102,\ 104$.
+<ol>
+<li>Calculer la moyenne $\bar x$ et la variance empirique non biaisée $s^2$.</li>
+<li>Construire un intervalle de confiance à 95 % pour la moyenne $\mu$ (variance inconnue).</li>
+<li>Construire un intervalle de confiance à 95 % pour la variance $\sigma^2$.</li>
+<li>L'usine garantit une résistance moyenne de $100$ ohms. L'intervalle permet-il de valider la garantie ?</li>
+</ol>
+<details class="sol"><summary>Correction</summary><div>
+<p><b>1.</b> $n=16$, $\sum x_i=1610$, donc $\bar x=\frac{1610}{16}=100{,}625$. Somme des carrés des écarts : $\sum(x_i-\bar x)^2=67{,}75$ (écarts : $102\to1{,}89$, $98\to6{,}89$, $100\to0{,}39$, $104\to11{,}39$, $99\to2{,}64$, $101\to0{,}14$, $103\to5{,}64$, $97\to13{,}14$, et ainsi de suite). Donc $s^2=\frac{67{,}75}{15}=4{,}52$ ohms² et $s=2{,}13$ ohms.</p>
+<p><b>2.</b> Variance inconnue : Student à $\nu=15$ ddl, $t_{0{,}025;15}=2{,}131$. Marge $E=2{,}131\times\frac{2{,}13}{\sqrt{16}}=2{,}131\times0{,}533=1{,}14$. $IC_{95\%}(\mu)=[100{,}625-1{,}14\ ;\ 100{,}625+1{,}14]=\boxed{[99{,}49\ ;\ 101{,}76]}$ ohms.</p>
+<p><b>3.</b> $\nu=15$, $(n-1)s^2=67{,}75$. Quantiles du $\chi^2$ : $27{,}49$ (aire 2,5 % à droite) et $6{,}26$ (aire 97,5 % à droite). La <b>grande</b> valeur sert pour la borne basse : $IC_{95\%}(\sigma^2)=\Bigl[\frac{67{,}75}{27{,}49}\ ;\ \frac{67{,}75}{6{,}26}\Bigr]=\boxed{[2{,}46\ ;\ 10{,}82]}$ ohms² (le corrigé d'origine arrondit à $[2{,}47\ ;\ 10{,}83]$ en utilisant $67{,}8$ ; c'est la même chose à l'arrondi près).</p>
+<p><b>4.</b> $100\in[99{,}49\ ;\ 101{,}76]$ : au niveau $95\,\%$ les données sont <b>compatibles</b> avec la garantie ; on ne peut pas la rejeter. <i>Attention :</i> cela ne <b>prouve</b> pas que $\mu=100$ exactement ; cela dit seulement que les données ne la contredisent pas.</p></div></details></div>
+
+<div class="box ds"><div class="lbl">Exercice 2 — Enquête de satisfaction (5 points)</div>
+Un site de e-commerce affirme que <b>plus de 80 %</b> de ses clients sont satisfaits. Une enquête indépendante sur $400$ clients en trouve $332$ satisfaits.
+<ol>
+<li>Formuler $H_0$ et $H_1$ ; quel type de test ? Justifier.</li>
+<li>Vérifier les conditions d'application.</li>
+<li>Calculer la statistique de test $Z$ au niveau $\alpha=5\,\%$.</li>
+<li>Déterminer la région de rejet et conclure.</li>
+<li>Calculer la p-value et l'interpréter.</li>
+</ol>
+<details class="sol"><summary>Correction</summary><div>
+<p><b>1.</b> $\hat p=\frac{332}{400}=0{,}83$, seuil affirmé $p_0=0{,}80$. L'affirmation du site est « $p>0{,}80$ » : on veut <b>la démontrer</b>, donc elle est mise en $H_1$. $H_0:p\le0{,}80$ contre $H_1:p>0{,}80$. <b>Test unilatéral à droite.</b></p>
+<p><b>2.</b> $np_0=400\times0{,}80=320\ge5$ et $n(1-p_0)=400\times0{,}20=80\ge5$ ✓ : l'approximation normale est valable.</p>
+<p><b>3.</b> $Z=\dfrac{\hat p-p_0}{\sqrt{p_0(1-p_0)/n}}=\dfrac{0{,}83-0{,}80}{\sqrt{0{,}16/400}}=\dfrac{0{,}03}{0{,}02}=\boxed{1{,}5}$ (au dénominateur on met $p_0$, pas $\hat p$).</p>
+<p><b>4.</b> Unilatéral à droite à $5\,\%$ : $z_{0{,}05}=1{,}645$, région de rejet $Z>1{,}645$. $Z_{\text{obs}}=1{,}5<1{,}645$ : on <b>ne rejette pas</b> $H_0$. L'affirmation du site n'est pas statistiquement établie par cette enquête.</p>
+<p><b>5.</b> p-value $=P(Z>1{,}5)=1-\Phi(1{,}5)=1-0{,}9332=\boxed{0{,}0668}$. Interprétation : si le vrai taux était exactement $80\,\%$, on observerait un taux au moins égal à $83\,\%$ sur $400$ clients dans environ $6{,}7\,\%$ des enquêtes. $0{,}0668>0{,}05$ : même conclusion. (Au niveau $10\,\%$, on aurait rejeté $H_0$.)</p></div></details></div>
+
+<div class="box ds"><div class="lbl">Exercice 3 — Efficacité d'une formation (5 points)</div>
+Nombre de tâches terminées par jour, par $8$ employés, avant et après une formation : avant $12,15,11,14,13,10,16,12$ ; après $14,17,13,15,16,12,18,14$. On suppose les différences normales.
+<ol>
+<li>Pourquoi un test sur données appariées plutôt que sur échantillons indépendants ?</li>
+<li>Calculer $D_i=\text{Après}_i-\text{Avant}_i$, la moyenne $\bar D$ et l'écart-type $S_D$.</li>
+<li>Hypothèses pour tester si la formation a amélioré la productivité (test unilatéral).</li>
+<li>Statistique $T$ et conclusion à $5\,\%$.</li>
+<li>Quelle conclusion avec un test bilatéral à $1\,\%$ ?</li>
+</ol>
+<details class="sol"><summary>Correction</summary><div>
+<p><b>1.</b> Les mesures « avant » et « après » concernent les <b>mêmes individus</b> : chacun est son propre témoin, les deux séries sont corrélées, donc non indépendantes. Travailler sur les différences supprime la variabilité d'un employé à l'autre et isole l'effet de la formation.</p>
+<p><b>2.</b> $D=(2,2,2,1,3,2,2,2)$ ; $\bar D=\frac{16}8=2$ ; $S_D^2=\frac{0+0+0+1+1+0+0+0}{7}=\frac27\approx0{,}286$ ; $S_D\approx0{,}535$.</p>
+<p><b>3.</b> $H_0:\mu_D\le0$ (la formation n'améliore pas) contre $H_1:\mu_D>0$. Unilatéral à droite.</p>
+<p><b>4.</b> $T=\dfrac{\bar D-0}{S_D/\sqrt n}=\dfrac{2}{0{,}535/\sqrt8}=\dfrac2{0{,}189}\approx\boxed{10{,}58}$, loi de Student à $7$ ddl. Seuil unilatéral à $5\,\%$ : $t_{0{,}05;7}=1{,}895$ (<b>pas</b> $t_{0{,}025}$ : un test unilatéral prend le quantile $\alpha$ entier). $10{,}58>1{,}895$ : on <b>rejette</b> $H_0$ ; la formation a amélioré la productivité (de $2$ tâches par jour en moyenne).</p>
+<p><b>5.</b> Bilatéral à $1\,\%$ avec $7$ ddl : seuil $t_{0{,}005;7}=3{,}499$. $|10{,}58|>3{,}499$ : on rejette encore $H_0$ : la différence est hautement significative (p-value inférieure à $10^{-4}$).</p></div></details></div>
+
+<div class="box ds"><div class="lbl">Exercice 4 — Comparaison de trois méthodes d'enseignement (4 points)</div>
+15 étudiants répartis au hasard en 3 groupes de 5 : Cours magistral (A) $72,68,75,70,65$ ; Travaux pratiques (B) $78,82,80,76,84$ ; En ligne (C) $74,71,73,69,73$.
+<ol>
+<li>Hypothèses $H_0$ et $H_1$ de l'ANOVA.</li>
+<li>Moyennes $\bar x_A,\bar x_B,\bar x_C$ et moyenne générale $\bar x$.</li>
+<li>Compléter le tableau ANOVA (l'énoncé donne $SS_{\text{intra}}=100$).</li>
+<li>Conclure à $5\,\%$.</li>
+</ol>
+<details class="sol"><summary>Correction</summary><div>
+<p><b>1.</b> $H_0:\mu_A=\mu_B=\mu_C$ ; $H_1$ : au moins deux moyennes diffèrent.</p>
+<p><b>2.</b> $\bar x_A=\frac{350}5=70$, $\bar x_B=\frac{400}5=80$, $\bar x_C=\frac{360}5=72$, $\bar x=\frac{1110}{15}=74$.</p>
+<p><b>3.</b> $k=3$, $n_i=5$, $N=15$. $SS_{\text{inter}}=5(70-74)^2+5(80-74)^2+5(72-74)^2=80+180+20=280$. Avec le $SS_{\text{intra}}=100$ de l'énoncé : $SS_{\text{tot}}=380$ ; $\mathrm{df}=2,\ 12,\ 14$ ; $MS_{\text{inter}}=140$, $MS_{\text{intra}}=\frac{100}{12}\approx8{,}33$ ; $F=\frac{140}{8{,}33}\approx16{,}8$.</p>
+<div class="tw"><table>
+<tr><th>Source</th><th class="c">SS</th><th class="c">df</th><th class="c">MS</th><th class="c">F</th></tr>
+<tr><td>Inter-groupes</td><td class="c">280</td><td class="c">2</td><td class="c">140</td><td class="c">16,8</td></tr>
+<tr><td>Intra-groupes</td><td class="c">100</td><td class="c">12</td><td class="c">8,33</td><td class="c"></td></tr>
+<tr><td>Total</td><td class="c">380</td><td class="c">14</td><td class="c"></td><td class="c"></td></tr>
+</table></div>
+<p><b>4.</b> $F_{0{,}95}(2,12)\approx3{,}89$ (la table fournie n'a pas $\mathrm{df}_2=12$ : on interpole entre $4{,}10$ à $\mathrm{df}_2=10$ et $3{,}68$ à $15$, ce qui donne environ $3{,}9$). $F=16{,}8>3{,}89$ : on <b>rejette</b> $H_0$ : les méthodes ne sont pas équivalentes. D'après les moyennes, la méthode B (travaux pratiques, $80$) ressort. Pour savoir quelles paires diffèrent, il faudrait un test post-hoc (Tukey, Bonferroni).</p>
+<div class="warn"><div class="lbl">Une incohérence dans l'énoncé</div>Avec les données réelles, $SS_{\text{intra}}=58+40+16=\mathbf{114}$ (somme des carrés des écarts à la moyenne de chaque groupe : $A\to58$, $B\to40$, $C\to16$), pas $100$. On aurait alors $SS_{\text{tot}}=394$, $MS_{\text{intra}}=9{,}5$ et $F=\frac{140}{9{,}5}\approx14{,}7$. <b>La conclusion ne change pas</b> ($14{,}7>3{,}89$ ; p-value $\approx6\times10^{-4}$), mais en examen, utilise la valeur donnée par l'énoncé si on te la donne, et vérifie-la sinon.</div></div></details></div>
+
+<div class="box key"><div class="lbl">Ce que ce sujet apprend sur les réflexes</div>
+<ul style="margin:0">
+<li>Pour montrer qu'une affirmation est vraie (« plus de 80 % »), on la place en $H_1$ ; on <b>ne rejette pas $H_0$</b> si les données sont insuffisantes.</li>
+<li>Unilatéral : quantile $\alpha$ (1,645 ou $t_{0{,}05}$), pas $\alpha/2$.</li>
+<li>Test de proportion : $p_0$ au dénominateur ; intervalle de proportion : $\hat p$.</li>
+<li>Un $F$ très grand n'a pas besoin de calculatrice : on compare directement au seuil de la table.</li></ul></div>
+</section>
+
+<!--AN:an04:END-->
+
+<section class="chap">
+<h2><span class="num">8</span>Fiche de survie avant le DST</h2>
+<div class="tw"><table>
+<tr><th>Je dois savoir…</th><th>Formule / réflexe</th></tr>
+<tr><td>Biais, EQM</td><td>$b=E(T)-\theta$ ; $R=\mathrm{Var}+b^2$</td></tr>
+<tr><td>Variance empirique</td><td>$E(S_n^2)=\frac{n-1}n\sigma^2$ ; $S_{n-1}^2$ sans biais</td></tr>
+<tr><td>Moments</td><td>égaler $E(X^k)$ et $\frac1n\sum X_i^k$ ; Exp : $1/\bar X$ ; Gamma : $\hat\alpha=\bar X^2/\hat\sigma^2$</td></tr>
+<tr><td>EMV</td><td>$\ell=\sum\ln f_\theta$, $\ell'=0$ ; Bernoulli $\bar X$ ; Normale $\bar X$ et $S_n^2$</td></tr>
+<tr><td>IC moyenne</td><td>$\bar X\pm z\frac\sigma{\sqrt n}$ ou $\bar X\pm t_{n-1}\frac S{\sqrt n}$</td></tr>
+<tr><td>IC variance</td><td>$\big[\frac{(n-1)S^2}{\chi^2_{1-\alpha/2}};\frac{(n-1)S^2}{\chi^2_{\alpha/2}}\big]$</td></tr>
+<tr><td>IC proportion, taille</td><td>$\hat p\pm z\sqrt{\hat p(1-\hat p)/n}$ ; $n\ge z^2\hat p(1-\hat p)/m^2$ (marge $m$)</td></tr>
+<tr><td>Test</td><td>$H_0$, $H_1$, $\alpha$, $T$, $RR$, décision, phrase de conclusion</td></tr>
+<tr><td>p-value</td><td>rejeter si p-value $<\alpha$</td></tr>
+<tr><td>Normalité</td><td>Q-Q plot + Shapiro ($p>0{,}05$ ⇒ OK)</td></tr>
+</table></div>
+<h4>Check-list (clique pour cocher)</h4>
+<ul class="chk">
+<li>Je sais refaire la preuve que $S_n^2$ est biaisé et pourquoi on divise par $n-1$.</li>
+<li>Je sais construire un estimateur par moments (Normale, Exp, Gamma) et par EMV (Bernoulli, Normale, Exp).</li>
+<li>Je distingue les 4 cas d'IC et sais quelle table utiliser (N, Student, χ²).</li>
+<li>Je sais déterminer la taille d'échantillon pour une précision donnée.</li>
+<li>Je sais mener un test en 6 étapes et conclure en français.</li>
+<li>Je sais interpréter une p-value et un Q-Q plot.</li>
+<li>Je repère les pièges : $\sigma$ vs $\sigma^2$, $n$ vs $n-1$, unilatéral vs bilatéral ($\alpha$ vs $\alpha/2$).</li>
+</ul>
+<p class="footer">Ce que le planning annonce encore (modélisation linéaire, ANOVA) n'est pas dans les supports fournis : ce document couvre estimation, intervalles de confiance et tests.</p>
+</section>
+
+<section class="chap" id="qcm">
+<h2><span class="num">9</span>Teste-toi : QCM d'auto-évaluation</h2>
+<p class="lead">Réponds <b>sans regarder le cours</b>, puis lis la correction : chaque réponse est corrigée tout de suite, avec l'explication et un lien vers la section à revoir. Recommence autant de fois que tu veux (les choix sont mélangés) : ton <b>meilleur score</b> est mémorisé dans ton navigateur.</p>
+<div class="qcm" data-course="0704"></div>
+</section>
+</main>
+</div>
+
+<script>
+addEventListener('DOMContentLoaded', function () {
+  const { chart, D } = Plot;
+
+  /* --- log-vraisemblance de Bernoulli --- */
+  const mvHost = document.getElementById('mv');
+  function drawMV() {
+    mvHost.innerHTML = '';
+    const n = +mvn.value; mvk.max = n; if (+mvk.value > n) mvk.value = n;
+    const k = +mvk.value; mvno.textContent = n; mvko.textContent = k;
+    const ll = p => (k * Math.log(p) + (n - k) * Math.log(1 - p)) / n;
+    const lo = Math.min(ll(0.02), ll(0.98), ll(Math.max(0.02, Math.min(0.98, k / n)))) ;
+    const best = ll(Math.max(0.02, Math.min(0.98, k / n)));
+    const c = chart(mvHost, { w: 640, h: 240, xmin: 0, xmax: 1, ymin: Math.min(lo, best - 3), ymax: best + 0.2,
+      xticks: [0, .25, .5, .75, 1].map(v => ({ v, l: String(v).replace('.', ',') })), xlabel: 'p' });
+    c.axes();
+    c.curve(p => Math.max(c.p ? ll(Math.min(.999, Math.max(.001, p))) : 0, -50), 'a1', 0.01, 0.99);
+    const ph = Math.max(.001, Math.min(.999, k / n));
+    c.line(ph, best, ph, c.svg ? Math.min(lo, best - 3) : 0, 'ln dash');
+    c.px(c.X(ph), c.Y(best) - 10, `p̂ = ${k}/${n} = ${(k / n).toFixed(2).replace('.', ',')}`, { 'text-anchor': 'middle', class: 'b tx2' });
+    c.px(c.p.l + 6, 24, 'ℓ(p)/n', { class: 'lt' });
+  }
+  ['mvn', 'mvk'].forEach(id => document.getElementById(id).addEventListener('input', drawMV)); drawMV();
+
+  /* --- lois : Student vs normale ; chi2 --- */
+  (function () {
+    const h = document.getElementById('lois'); h.style.display = 'flex'; h.style.flexWrap = 'wrap'; h.style.justifyContent = 'center';
+    const a = document.createElement('div'); const b = document.createElement('div'); h.append(a, b);
+    let c = chart(a, { w: 360, h: 200, xmin: -4, xmax: 4, ymin: 0, ymax: .45, xticks: [-3, -2, -1, 0, 1, 2, 3], xlabel: 'x' }); c.axes();
+    c.curve(x => D.normal(x), 'a1'); c.curve(x => D.t(x, 10), 'a3'); c.curve(x => D.t(x, 3), 'a2');
+    c.text(1.2, .36, 'N(0,1)', { class: 'tx1 b' }); c.text(1.2, .31, 'T₁₀', { class: 'tx3 b' }); c.text(1.2, .26, 'T₃', { class: 'tx2 b' });
+    c = chart(b, { w: 320, h: 200, xmin: 0, xmax: 25, ymin: 0, ymax: .12, xticks: [0, 5, 10, 15, 20, 25], xlabel: 'x' }); c.axes();
+    c.area(x => D.chi2(x, 9), 0, 25, 'f4'); c.curve(x => D.chi2(x, 9), 'a4'); c.text(14, .09, 'χ² (9 d.d.l.)', { class: 'tx4 b' });
+  })();
+
+  /* --- quantile z --- */
+  (function () {
+    const c = chart(document.getElementById('zfig'), { w: 640, h: 230, xmin: -4, xmax: 4, ymin: 0, ymax: .45,
+      xticks: [{ v: -1.96, l: '−z' }, { v: 0, l: '0' }, { v: 1.96, l: 'z' }] }); c.axes();
+    c.area(x => D.normal(x), -1.96, 1.96, 'ok'); c.area(x => D.normal(x), -4, -1.96, 'rej'); c.area(x => D.normal(x), 1.96, 4, 'rej'); c.curve(x => D.normal(x), 'a1');
+    c.text(0, .2, '1 − α', { 'text-anchor': 'middle', class: 'b tx3' }); c.text(-2.9, .05, 'α/2', { 'text-anchor': 'middle', class: 'b tx2' }); c.text(2.9, .05, 'α/2', { 'text-anchor': 'middle', class: 'b tx2' });
+  })();
+
+  /* --- simulation d'intervalles de confiance --- */
+  (function () {
+    const h = document.getElementById('icsim'); const go = document.getElementById('icgo'); const res = document.getElementById('icres');
+    const randn = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+    function run() {
+      h.innerHTML = ''; const N = 40, n = 10, z = 1.96, w = z / Math.sqrt(n);
+      const c = chart(h, { w: 640, h: 330, xmin: -1.2, xmax: 1.2, ymin: 0, ymax: N + 1, pad: { l: 20, r: 20, t: 10, b: 28 }, xticks: [-1, -.5, 0, .5, 1] }); c.axes();
+      c.line(0, 0, 0, N + 1, 'a2 dash'); let miss = 0;
+      for (let i = 1; i <= N; i++) {
+        let m = 0; for (let j = 0; j < n; j++) m += randn(); m /= n;
+        const bad = Math.abs(m) > w; if (bad) miss++;
+        c.line(m - w, i, m + w, i, bad ? 'a2' : 'a1');
+        const dot = Plot.el('circle', { cx: c.X(m), cy: c.Y(i), r: 2.6, class: bad ? 'fs2' : 'fs1' }, c.svg);
+      }
+      res.textContent = `${N - miss} / ${N} intervalles contiennent μ (${miss} raté${miss > 1 ? 's' : ''})`;
+    }
+    go.onclick = run; run();
+  })();
+
+  /* --- erreurs de type I / II --- */
+  (function () {
+    const c = chart(document.getElementById('erreurs'), { w: 640, h: 230, xmin: -4, xmax: 8, ymin: 0, ymax: .45,
+      xticks: [{ v: 0, l: 'H₀' }, { v: 3, l: 'H₁' }, { v: 1.645, l: 'seuil' }] }); c.axes();
+    c.area(x => D.normal(x), 1.645, 4, 'rej'); c.area(x => D.normal(x - 3), -4, 1.645, 'f5');
+    c.curve(x => D.normal(x), 'a1'); c.curve(x => D.normal(x - 3), 'a2'); c.line(1.645, 0, 1.645, .42, 'ln dash');
+    c.text(2.9, .03, 'α', { class: 'b tx2' }); c.text(.8, .06, 'β', { 'text-anchor': 'middle', class: 'b' });
+    c.text(-1.8, .35, 'loi de T sous H₀', { class: 'tx1 b' }); c.text(4.2, .35, 'loi de T sous H₁', { class: 'tx2 b' });
+    c.text(2.4, .42, 'rejet →', { class: 'lt' });
+  })();
+
+  /* --- p-value interactive --- */
+  (function () {
+    const erf = x => { const s = x < 0 ? -1 : 1; x = Math.abs(x); const t = 1 / (1 + .3275911 * x);
+      const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-x * x); return s * y; };
+    const Phi = z => .5 * (1 + erf(z / Math.SQRT2));
+    const qn = p => { let a = -8, b = 8; for (let i = 0; i < 60; i++) { const m = (a + b) / 2; Phi(m) < p ? a = m : b = m; } return (a + b) / 2; };
+    let mode = 'bi'; const host = document.getElementById('pval');
+    const f = n => n.toFixed(3).replace('.', ',');
+    function draw() {
+      host.innerHTML = ''; const t = +pt.value, al = +pa.value; pto.textContent = t.toFixed(2).replace('.', ',');
+      const c = chart(host, { w: 640, h: 230, xmin: -4.5, xmax: 4.5, ymin: 0, ymax: .45, xticks: [-3, -2, -1, 0, 1, 2, 3] }); c.axes();
+      let z, p, rej;
+      if (mode === 'bi') { z = qn(1 - al / 2); p = 2 * (1 - Phi(Math.abs(t))); rej = Math.abs(t) > z;
+        c.area(x => D.normal(x), -4.5, -z, 'rej'); c.area(x => D.normal(x), z, 4.5, 'rej'); }
+      else if (mode === 'sup') { z = qn(1 - al); p = 1 - Phi(t); rej = t > z; c.area(x => D.normal(x), z, 4.5, 'rej'); }
+      else { z = qn(1 - al); p = Phi(t); rej = t < -z; c.area(x => D.normal(x), -4.5, -z, 'rej'); }
+      const A = (a, b) => { if (b - a > .01) c.area(x => D.normal(x), a, b, 'pv'); };
+      if (mode === 'bi') { A(Math.abs(t), 4.5); A(-4.5, -Math.abs(t)); } else if (mode === 'sup') A(t, 4.5); else A(-4.5, t);
+      c.curve(x => D.normal(x), 'a1'); c.line(t, 0, t, .42, 'a4'); c.px(c.X(t), c.Y(.43), 'T', { 'text-anchor': 'middle', class: 'b tx4' });
+      pres.innerHTML = `seuil <b>z = ${f(z)}</b> · p-value = <b>${f(p)}</b> · <b style="color:var(--${rej ? 's2' : 's3'})">${rej ? 'on rejette H₀' : 'on ne rejette pas H₀'}</b>`;
+    }
+    pt.oninput = pa.onchange = draw;
+    [['pb1', 'bi'], ['pb2', 'sup'], ['pb3', 'inf']].forEach(([id, m]) => document.getElementById(id).onclick = () => {
+      mode = m; ['pb1', 'pb2', 'pb3'].forEach(i => document.getElementById(i).classList.toggle('on', i === id)); draw(); });
+    draw();
+  })();
+});
+</script>
+</body>
+</html>
